@@ -1,4 +1,8 @@
 import { type BillingCycle, isBillingCycle } from "./billing-cycle";
+import { isIsoDate } from "./calendar-date";
+
+/** Formato de un código ISO 4217. No se valida contra la lista: la moneda no se convierte. */
+const CURRENCY_PATTERN = /^[A-Z]{3}$/;
 
 /** Datos sin validar, tal como llegan desde afuera del dominio. */
 export interface SubscriptionInput {
@@ -31,7 +35,10 @@ export type SubscriptionValidationResult =
   | { ok: true; value: ValidSubscription }
   | { ok: false; errors: SubscriptionValidationError[] };
 
-/** RF-03 / RN-05: valida nombre, importe y ciclo, y devuelve todos los errores juntos. */
+/**
+ * RF-03 / RN-05: valida nombre, importe, ciclo, fecha de inicio y moneda,
+ * y devuelve todos los errores juntos.
+ */
 export function validateSubscription(input: SubscriptionInput): SubscriptionValidationResult {
   const errors: SubscriptionValidationError[] = [];
   const name = input.name.trim();
@@ -44,17 +51,15 @@ export function validateSubscription(input: SubscriptionInput): SubscriptionVali
   const cycle = isBillingCycle(input.cycle) ? input.cycle : undefined;
   if (cycle === undefined) errors.push("CYCLE_INVALID");
 
+  if (!isIsoDate(input.startDate)) errors.push("START_DATE_INVALID");
+
+  const currency = input.currency.trim().toUpperCase();
+  if (!CURRENCY_PATTERN.test(currency)) errors.push("CURRENCY_INVALID");
+
   if (cycle === undefined || errors.length > 0) return { ok: false, errors };
 
-  // Pendiente: validar startDate y currency.
   return {
     ok: true,
-    value: {
-      name,
-      amountCents: input.amountCents,
-      cycle,
-      startDate: input.startDate,
-      currency: input.currency,
-    },
+    value: { name, amountCents: input.amountCents, cycle, startDate: input.startDate, currency },
   };
 }

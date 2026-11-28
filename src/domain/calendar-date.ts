@@ -25,12 +25,7 @@ export function monthsBetween(from: string, to: string): number {
 }
 
 export function addDays(isoDate: string, days: number): string {
-  const date = new Date((toEpochDay(isoDate) + days) * MS_PER_DAY);
-  return formatIsoDate({
-    year: date.getUTCFullYear(),
-    month: date.getUTCMonth() + 1,
-    day: date.getUTCDate(),
-  });
+  return toIsoDate(new Date((toEpochDay(isoDate) + days) * MS_PER_DAY));
 }
 
 /** RN-03: si el día original no existe en el mes destino, usa el último día de ese mes. */
@@ -47,14 +42,22 @@ export function addMonthsClamped(isoDate: string, months: number): string {
 }
 
 /** True si el string es una fecha ISO `YYYY-MM-DD` que existe en el calendario. */
-export function isIsoDate(_value: string): boolean {
-  throw new Error("Not implemented");
+export function isIsoDate(value: string): boolean {
+  if (!ISO_DATE_PATTERN.test(value)) return false;
+  const { year, month, day } = parseIsoDate(value);
+  return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth(year, month);
 }
 
 /** Fecha de calendario UTC de un instante. Así se obtiene "hoy" a partir del Clock. */
-export function toIsoDate(_instant: Date): string {
-  throw new Error("Not implemented");
+export function toIsoDate(instant: Date): string {
+  return formatIsoDate({
+    year: instant.getUTCFullYear(),
+    month: instant.getUTCMonth() + 1,
+    day: instant.getUTCDate(),
+  });
 }
+
+const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function parseIsoDate(isoDate: string): CalendarDate {
   const [year, month, day] = isoDate.split("-").map(Number) as [number, number, number];

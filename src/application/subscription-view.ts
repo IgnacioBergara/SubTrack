@@ -1,0 +1,36 @@
+import type { BillingCycle } from "@/domain/billing-cycle";
+import { monthlyEquivalentCents } from "@/domain/monthly-cost";
+import { nextRenewal } from "@/domain/next-renewal";
+import type { Subscription, SubscriptionStatus } from "@/domain/subscription";
+
+/** Lo que ve el usuario: la suscripción sin su dueño y con los cálculos del dominio. */
+export interface SubscriptionView {
+  id: string;
+  name: string;
+  amountCents: number;
+  currency: string;
+  cycle: BillingCycle;
+  startDate: string;
+  status: SubscriptionStatus;
+  /** RN-02 / RN-03, calculada con el "hoy" del Clock. */
+  nextRenewal: string;
+  /** RN-04. */
+  monthlyCostCents: number;
+}
+
+/** Arma la vista de una suscripción para la fecha `today` (ISO `YYYY-MM-DD`). */
+export function toSubscriptionView(subscription: Subscription, today: string): SubscriptionView {
+  // Campos listados uno por uno: si Subscription suma algo interno, no se filtra solo.
+  const { id, name, amountCents, currency, cycle, startDate, status } = subscription;
+  return {
+    id,
+    name,
+    amountCents,
+    currency,
+    cycle,
+    startDate,
+    status,
+    nextRenewal: nextRenewal(startDate, cycle, today),
+    monthlyCostCents: monthlyEquivalentCents(amountCents, cycle),
+  };
+}

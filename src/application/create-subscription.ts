@@ -1,8 +1,13 @@
-import type { BillingCycle } from "@/domain/billing-cycle";
-import type { SubscriptionStatus } from "@/domain/subscription";
-import type { SubscriptionValidationError } from "@/domain/subscription-validation";
+import { toIsoDate } from "@/domain/calendar-date";
+import {
+  type SubscriptionValidationError,
+  validateSubscription,
+} from "@/domain/subscription-validation";
 import type { Clock } from "./ports/clock";
 import type { SubscriptionRepository } from "./ports/subscription-repository";
+import { type SubscriptionView, toSubscriptionView } from "./subscription-view";
+
+export type { SubscriptionView } from "./subscription-view";
 
 export interface CreateSubscriptionInput {
   /** Usuario autenticado; viene de la sesión, nunca del body. */
@@ -12,21 +17,6 @@ export interface CreateSubscriptionInput {
   cycle: string;
   startDate: string;
   currency: string;
-}
-
-/** Lo que ve el usuario: la suscripción sin su dueño y con los cálculos del dominio. */
-export interface SubscriptionView {
-  id: string;
-  name: string;
-  amountCents: number;
-  currency: string;
-  cycle: BillingCycle;
-  startDate: string;
-  status: SubscriptionStatus;
-  /** RN-02 / RN-03, calculada con el "hoy" del Clock. */
-  nextRenewal: string;
-  /** RN-04. */
-  monthlyCostCents: number;
 }
 
 export type CreateSubscriptionResult =
@@ -39,10 +29,20 @@ export interface CreateSubscriptionDeps {
 }
 
 /** RF-06: crea una suscripción del usuario autenticado y devuelve su próxima renovación. */
-export function makeCreateSubscription(_deps: CreateSubscriptionDeps) {
-  return async function createSubscription(
-    _input: CreateSubscriptionInput,
-  ): Promise<CreateSubscriptionResult> {
-    throw new Error("Not implemented");
+export function makeCreateSubscription({ subscriptions, clock }: CreateSubscriptionDeps) {
+  return async function createSubscription({
+    userId,
+    ...data
+  }: CreateSubscriptionInput): Promise<CreateSubscriptionResult> {
+    const validation = validateSubscription(data);
+    if (!validation.ok) return validation;
+
+    const subscription = await subscriptions.create({
+      userId,
+      ...validation.value,
+      status: "active",
+    });
+
+    return { ok: true, subscription: toSubscriptionView(subscription, toIsoDate(clock.now())) };
   };
 }

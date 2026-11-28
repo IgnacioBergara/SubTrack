@@ -5,19 +5,27 @@ export interface SubscriptionInput {
   name: string;
   amountCents: number;
   cycle: string;
+  /** Fecha ISO `YYYY-MM-DD` del primer cobro; las renovaciones se cuentan desde acá. */
+  startDate: string;
+  /** Código ISO 4217 (USD, UYU…). Se guarda pero no se convierte. */
+  currency: string;
 }
 
 export interface ValidSubscription {
   name: string;
   amountCents: number;
   cycle: BillingCycle;
+  startDate: string;
+  currency: string;
 }
 
 export type SubscriptionValidationError =
   | "NAME_REQUIRED"
   | "AMOUNT_NOT_POSITIVE"
   | "AMOUNT_NOT_INTEGER"
-  | "CYCLE_INVALID";
+  | "CYCLE_INVALID"
+  | "START_DATE_INVALID"
+  | "CURRENCY_INVALID";
 
 export type SubscriptionValidationResult =
   | { ok: true; value: ValidSubscription }
@@ -38,5 +46,15 @@ export function validateSubscription(input: SubscriptionInput): SubscriptionVali
 
   if (cycle === undefined || errors.length > 0) return { ok: false, errors };
 
-  return { ok: true, value: { name, amountCents: input.amountCents, cycle } };
+  // Pendiente: validar startDate y currency.
+  return {
+    ok: true,
+    value: {
+      name,
+      amountCents: input.amountCents,
+      cycle,
+      startDate: input.startDate,
+      currency: input.currency,
+    },
+  };
 }

@@ -46,6 +46,16 @@ export function addMonthsClamped(isoDate: string, months: number): string {
   });
 }
 
+/** True si el string es una fecha ISO `YYYY-MM-DD` que existe en el calendario. */
+export function isIsoDate(_value: string): boolean {
+  throw new Error("Not implemented");
+}
+
+/** Fecha de calendario UTC de un instante. Así se obtiene "hoy" a partir del Clock. */
+export function toIsoDate(_instant: Date): string {
+  throw new Error("Not implemented");
+}
+
 function parseIsoDate(isoDate: string): CalendarDate {
   const [year, month, day] = isoDate.split("-").map(Number) as [number, number, number];
   return { year, month, day };

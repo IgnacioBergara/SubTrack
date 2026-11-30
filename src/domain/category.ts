@@ -17,14 +17,22 @@ export type CategoryNameResult =
  * RF-10: valida el nombre de una categoría y lo devuelve normalizado
  * (sin espacios al principio ni al final, y sin espacios repetidos en el medio).
  */
-export function validateCategoryName(_name: string): CategoryNameResult {
-  throw new Error("Not implemented");
+export function validateCategoryName(name: string): CategoryNameResult {
+  const normalized = normalizeSpaces(name);
+  if (normalized === "") return { ok: false, error: "NAME_REQUIRED" };
+  if (normalized.length > MAX_CATEGORY_NAME_LENGTH) return { ok: false, error: "NAME_TOO_LONG" };
+  return { ok: true, name: normalized };
 }
 
 /**
  * Clave para comparar nombres sin distinguir mayúsculas ni espacios:
  * "Streaming" y "  streaming " son la misma categoría para un usuario.
  */
-export function categoryNameKey(_name: string): string {
-  throw new Error("Not implemented");
+export function categoryNameKey(name: string): string {
+  return normalizeSpaces(name).toLowerCase();
+}
+
+/** Recorta los extremos y deja un solo espacio entre palabras (cualquier blanco cuenta). */
+function normalizeSpaces(text: string): string {
+  return text.trim().replace(/\s+/g, " ");
 }

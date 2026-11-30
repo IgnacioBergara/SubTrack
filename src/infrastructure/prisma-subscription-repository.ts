@@ -100,5 +100,6 @@ function toDomain(row: SubscriptionRow): Subscription {
     startDate: toIsoDate(row.startDate),
     status: row.status,
     statusChangedAt: row.statusChangedAt,
+    categoryId: row.categoryId,
   };
 }

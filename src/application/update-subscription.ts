@@ -3,6 +3,7 @@ import {
   type SubscriptionValidationError,
   validateSubscription,
 } from "@/domain/subscription-validation";
+import type { CategoryRepository } from "./ports/category-repository";
 import type { Clock } from "./ports/clock";
 import type { SubscriptionRepository } from "./ports/subscription-repository";
 import { type SubscriptionView, toSubscriptionView } from "./subscription-view";
@@ -14,6 +15,8 @@ export interface SubscriptionEdit {
   cycle?: string;
   startDate?: string;
   currency?: string;
+  /** RF-10: id de una categoría propia, o null para dejarla sin categoría. */
+  categoryId?: string | null;
 }
 
 export interface UpdateSubscriptionInput {
@@ -26,10 +29,15 @@ export interface UpdateSubscriptionInput {
 export type UpdateSubscriptionResult =
   | { ok: true; subscription: SubscriptionView }
   | { ok: false; error: "NOT_FOUND" }
-  | { ok: false; error: "VALIDATION_FAILED"; errors: SubscriptionValidationError[] };
+  | {
+      ok: false;
+      error: "VALIDATION_FAILED";
+      errors: (SubscriptionValidationError | "CATEGORY_NOT_FOUND")[];
+    };
 
 export interface UpdateSubscriptionDeps {
   subscriptions: SubscriptionRepository;
+  categories: CategoryRepository;
   clock: Clock;
 }
 
@@ -57,7 +65,10 @@ export function makeUpdateSubscription({ subscriptions, clock }: UpdateSubscript
     }
 
     // Si la borraron entre la lectura y la escritura, updateOwned no encuentra nada.
-    const updated = await subscriptions.updateOwned(userId, id, validation.value);
+    const updated = await subscriptions.updateOwned(userId, id, {
+      ...validation.value,
+      categoryId: current.categoryId, // Pendiente (RF-10): aplicar y verificar la categoría.
+    });
     if (!updated) return NOT_FOUND;
 
     return { ok: true, subscription: toSubscriptionView(updated, toIsoDate(clock.now())) };

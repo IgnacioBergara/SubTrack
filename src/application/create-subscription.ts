@@ -3,6 +3,7 @@ import {
   type SubscriptionValidationError,
   validateSubscription,
 } from "@/domain/subscription-validation";
+import type { CategoryRepository } from "./ports/category-repository";
 import type { Clock } from "./ports/clock";
 import type { SubscriptionRepository } from "./ports/subscription-repository";
 import { type SubscriptionView, toSubscriptionView } from "./subscription-view";
@@ -17,14 +18,17 @@ export interface CreateSubscriptionInput {
   cycle: string;
   startDate: string;
   currency: string;
+  /** RF-10: id de una categoría propia; sin él (o null), queda sin categoría. */
+  categoryId?: string | null;
 }
 
 export type CreateSubscriptionResult =
   | { ok: true; subscription: SubscriptionView }
-  | { ok: false; errors: SubscriptionValidationError[] };
+  | { ok: false; errors: (SubscriptionValidationError | "CATEGORY_NOT_FOUND")[] };
 
 export interface CreateSubscriptionDeps {
   subscriptions: SubscriptionRepository;
+  categories: CategoryRepository;
   clock: Clock;
 }
 
@@ -44,6 +48,7 @@ export function makeCreateSubscription({ subscriptions, clock }: CreateSubscript
       ...validation.value,
       status: "active",
       statusChangedAt: now,
+      categoryId: null, // Pendiente (RF-10): asignar la categoría pedida.
     });
 
     return { ok: true, subscription: toSubscriptionView(subscription, toIsoDate(now)) };

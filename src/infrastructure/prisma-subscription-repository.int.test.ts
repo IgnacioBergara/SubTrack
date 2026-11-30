@@ -19,6 +19,7 @@ function netflixFor(userId: string): NewSubscription {
     startDate: "2026-01-31",
     status: "active",
     statusChangedAt: new Date("2026-01-31T10:30:00.123Z"),
+    categoryId: null,
   };
 }
 
@@ -132,6 +133,7 @@ describe("PrismaSubscriptionRepository", () => {
         currency: "UYU",
         cycle: "yearly",
         startDate: "2024-02-29",
+        categoryId: null,
       } as const;
 
       it("updates the editable fields and returns the result", async () => {

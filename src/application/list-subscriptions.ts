@@ -9,6 +9,8 @@ export interface ListSubscriptionsInput {
   userId: string;
   /** Filtro opcional tal como llega del query string. */
   status?: string;
+  /** RF-07: filtro opcional por categoría. */
+  categoryId?: string;
 }
 
 export type ListSubscriptionsResult =

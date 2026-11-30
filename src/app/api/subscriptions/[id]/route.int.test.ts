@@ -103,6 +103,7 @@ describe("PATCH /api/subscriptions/:id", () => {
           startDate: "2099-05-01",
           status: "active",
           statusChangedAt: expect.any(String),
+          categoryId: null,
           nextRenewal: "2099-05-01",
           monthlyCostCents: 2_000,
         },

@@ -17,6 +17,7 @@ function subscription(userId: string, name: string): NewSubscription {
     startDate: "2026-01-15",
     status: "active",
     statusChangedAt: new Date("2026-01-15T10:30:00.000Z"),
+    categoryId: null,
   };
 }
 

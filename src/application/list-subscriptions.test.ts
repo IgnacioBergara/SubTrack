@@ -17,6 +17,7 @@ function subscription(overrides: Partial<NewSubscription>): NewSubscription {
     startDate: "2026-01-15",
     status: "active",
     statusChangedAt: new Date("2026-01-15T10:30:00.000Z"),
+    categoryId: null,
     ...overrides,
   };
 }
@@ -64,6 +65,7 @@ describe("listSubscriptions (RF-07)", () => {
           startDate: "2026-01-15",
           status: "active",
           statusChangedAt: "2026-01-15T10:30:00.000Z",
+          categoryId: null,
           nextRenewal: "2027-01-15",
           monthlyCostCents: 1_000,
         },
@@ -129,6 +131,35 @@ describe("listSubscriptions (RF-07)", () => {
         ok: false,
         error: "STATUS_INVALID",
       });
+    });
+  });
+
+  describe("category filter (RF-07, RF-10)", () => {
+    beforeEach(async () => {
+      await subscriptions.create(subscription({ name: "Netflix", categoryId: "cat-video" }));
+      await subscriptions.create(subscription({ name: "Spotify", categoryId: "cat-music" }));
+      await subscriptions.create(subscription({ name: "Gym" }));
+    });
+
+    it("returns only the subscriptions in the requested category", async () => {
+      expect(await namesFor({ userId: ANA, categoryId: "cat-video" })).toEqual(["Netflix"]);
+    });
+
+    it("combines the category and status filters", async () => {
+      await subscriptions.create(
+        subscription({ name: "Disney+", categoryId: "cat-video", status: "paused" }),
+      );
+      await subscriptions.create(
+        subscription({ name: "Tidal", categoryId: "cat-music", status: "paused" }),
+      );
+
+      expect(await namesFor({ userId: ANA, categoryId: "cat-video", status: "paused" })).toEqual([
+        "Disney+",
+      ]);
+    });
+
+    it("returns an empty list for a category with no subscriptions of the user", async () => {
+      expect(await namesFor({ userId: ANA, categoryId: "cat-unknown" })).toEqual([]);
     });
   });
 });

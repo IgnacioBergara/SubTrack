@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { type CreateSubscriptionInput, makeCreateSubscription } from "./create-subscription";
+import { CategoryNotFoundError } from "./ports/subscription-repository";
 import { FixedClock } from "./testing/fixed-clock";
+import { InMemoryCategoryRepository } from "./testing/in-memory-category-repository";
 import { InMemorySubscriptionRepository } from "./testing/in-memory-subscription-repository";
 
 const netflix: CreateSubscriptionInput = {
@@ -14,16 +16,73 @@ const netflix: CreateSubscriptionInput = {
 
 describe("createSubscription", () => {
   let subscriptions: InMemorySubscriptionRepository;
+  let categories: InMemoryCategoryRepository;
 
   function createWithClock(isoInstant: string) {
-    return makeCreateSubscription({ subscriptions, clock: new FixedClock(isoInstant) });
+    return makeCreateSubscription({
+      subscriptions,
+      categories,
+      clock: new FixedClock(isoInstant),
+    });
   }
 
   let createSubscription: ReturnType<typeof makeCreateSubscription>;
 
   beforeEach(() => {
     subscriptions = new InMemorySubscriptionRepository();
+    categories = new InMemoryCategoryRepository();
     createSubscription = createWithClock("2026-11-28T12:00:00.000Z");
+  });
+
+  describe("category (RF-10)", () => {
+    let streamingId: string;
+
+    beforeEach(async () => {
+      streamingId = (
+        await categories.create({ userId: "user-1", name: "Streaming", nameKey: "streaming" })
+      ).id;
+    });
+
+    it("assigns one of the user's categories and returns it in the view", async () => {
+      const result = await createSubscription({ ...netflix, categoryId: streamingId });
+
+      expect(result.ok && result.subscription.categoryId).toBe(streamingId);
+      expect(subscriptions.all()[0]).toMatchObject({ categoryId: streamingId });
+    });
+
+    it("leaves the subscription without a category when categoryId is null", async () => {
+      await createSubscription({ ...netflix, categoryId: null });
+
+      expect(subscriptions.all()[0]).toMatchObject({ categoryId: null });
+    });
+
+    it("rejects another user's category as not found and stores nothing (RN-08)", async () => {
+      const result = await createSubscription({
+        ...netflix,
+        userId: "user-2",
+        categoryId: streamingId,
+      });
+
+      expect(result).toEqual({ ok: false, errors: ["CATEGORY_NOT_FOUND"] });
+      expect(subscriptions.all()).toEqual([]);
+    });
+
+    it("reports CATEGORY_NOT_FOUND together with the validation errors", async () => {
+      const result = await createSubscription({ ...netflix, name: "", categoryId: "cat-404" });
+
+      expect(result).toEqual({ ok: false, errors: ["NAME_REQUIRED", "CATEGORY_NOT_FOUND"] });
+    });
+
+    it("answers CATEGORY_NOT_FOUND when the category is deleted before the write", async () => {
+      subscriptions.create = async () => {
+        throw new CategoryNotFoundError(streamingId);
+      };
+
+      expect(await createSubscription({ ...netflix, categoryId: streamingId })).toEqual({
+        ok: false,
+        errors: ["CATEGORY_NOT_FOUND"],
+      });
+    });
   });
 
   describe("valid subscription (RF-06)", () => {
@@ -39,6 +98,7 @@ describe("createSubscription", () => {
           startDate: "2026-01-15",
           status: "active",
           statusChangedAt: "2026-11-28T12:00:00.000Z",
+          categoryId: null,
           nextRenewal: "2026-12-15",
           monthlyCostCents: 1_099,
         },
@@ -59,6 +119,7 @@ describe("createSubscription", () => {
           startDate: "2026-01-15",
           status: "active",
           statusChangedAt: new Date("2026-11-28T12:00:00.000Z"),
+          categoryId: null,
         },
       ]);
     });

@@ -129,6 +129,19 @@ describe("updateSubscription (RF-08)", () => {
       expect(result).toEqual(NOT_FOUND);
     });
 
+    it("returns NOT_FOUND when the subscription is deleted between the read and the write", async () => {
+      // Simula la carrera: la lectura la encuentra, pero ya no está al escribir.
+      subscriptions.updateOwned = async () => null;
+
+      const result = await updateSubscription({
+        userId: ANA,
+        id: netflixId,
+        changes: { name: "Too late" },
+      });
+
+      expect(result).toEqual(NOT_FOUND);
+    });
+
     it("returns NOT_FOUND for an id that does not exist", async () => {
       const result = await updateSubscription({
         userId: ANA,

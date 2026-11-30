@@ -22,7 +22,8 @@ async function openSession(userId: string): Promise<string> {
   return `${SESSION_COOKIE}=${token}`;
 }
 
-function list(query = "", cookie: string | undefined = anaCookie): Promise<Response> {
+/** `null` = sin cookie (con `undefined` se aplicaría el valor por defecto). */
+function list(query = "", cookie: string | null = anaCookie): Promise<Response> {
   return GET(
     new Request(`http://localhost/api/subscriptions${query}`, {
       headers: cookie ? { Cookie: cookie } : {},
@@ -145,7 +146,7 @@ describe("GET /api/subscriptions", () => {
   });
 
   it.each([
-    ["there is no session cookie", undefined],
+    ["there is no session cookie", null],
     ["the token was never issued", `${SESSION_COOKIE}=forged-token`],
   ])("responds 401 when %s (RF-05)", async (_case, cookie) => {
     const response = await list("", cookie);

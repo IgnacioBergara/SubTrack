@@ -83,6 +83,14 @@ describe("createSubscription", () => {
         errors: ["CATEGORY_NOT_FOUND"],
       });
     });
+
+    it("lets any other storage error propagate", async () => {
+      subscriptions.create = async () => {
+        throw new Error("database unavailable");
+      };
+
+      await expect(createSubscription(netflix)).rejects.toThrow("database unavailable");
+    });
   });
 
   describe("valid subscription (RF-06)", () => {

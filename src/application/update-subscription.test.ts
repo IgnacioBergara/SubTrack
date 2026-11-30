@@ -107,6 +107,16 @@ describe("updateSubscription (RF-08)", () => {
         }),
       ).toEqual({ ok: false, error: "VALIDATION_FAILED", errors: ["CATEGORY_NOT_FOUND"] });
     });
+
+    it("lets any other storage error propagate", async () => {
+      subscriptions.updateOwned = async () => {
+        throw new Error("database unavailable");
+      };
+
+      await expect(
+        updateSubscription({ userId: ANA, id: netflixId, changes: { name: "Renamed" } }),
+      ).rejects.toThrow("database unavailable");
+    });
   });
 
   describe("owner", () => {

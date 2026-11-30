@@ -138,6 +138,42 @@ describe("PATCH /api/subscriptions/:id", () => {
     });
   });
 
+  describe("category (RF-10)", () => {
+    it("assigns one of the user's categories and removes it with null", async () => {
+      const video = await prisma.category.create({
+        data: { userId: anaId, name: "Video", nameKey: "video" },
+      });
+
+      const assigned = await patch(netflixId, { categoryId: video.id });
+      expect(assigned.status).toBe(200);
+      expect(await assigned.json()).toMatchObject({ subscription: { categoryId: video.id } });
+
+      const removed = await patch(netflixId, { categoryId: null });
+      expect(removed.status).toBe(200);
+      expect(await stored()).toMatchObject({ categoryId: null });
+    });
+
+    it("responds 400 CATEGORY_NOT_FOUND for another user's category and changes nothing", async () => {
+      const bea = await prisma.user.findUniqueOrThrow({ where: { email: "bea@example.com" } });
+      const gym = await prisma.category.create({
+        data: { userId: bea.id, name: "Gym", nameKey: "gym" },
+      });
+
+      const response = await patch(netflixId, { categoryId: gym.id });
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ errors: ["CATEGORY_NOT_FOUND"] });
+      expect(await stored()).toMatchObject({ categoryId: null });
+    });
+
+    it("responds 400 INVALID_BODY for a numeric categoryId", async () => {
+      const response = await patch(netflixId, { categoryId: 7 });
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual(INVALID_BODY);
+    });
+  });
+
   describe("not the owner (RN-08, RNF-05)", () => {
     it("responds 404 for another user's subscription and changes nothing", async () => {
       const response = await patch(netflixId, { name: "Hijacked" }, beaCookie);

@@ -13,10 +13,12 @@ export interface DeleteSubscriptionDeps {
 }
 
 /** RF-08: el dueño borra su suscripción; una ajena se trata como inexistente (RN-08). */
-export function makeDeleteSubscription(_deps: DeleteSubscriptionDeps) {
-  return async function deleteSubscription(
-    _input: DeleteSubscriptionInput,
-  ): Promise<DeleteSubscriptionResult> {
-    throw new Error("Not implemented");
+export function makeDeleteSubscription({ subscriptions }: DeleteSubscriptionDeps) {
+  return async function deleteSubscription({
+    userId,
+    id,
+  }: DeleteSubscriptionInput): Promise<DeleteSubscriptionResult> {
+    const deleted = await subscriptions.deleteOwned(userId, id);
+    return deleted ? { ok: true } : { ok: false, error: "NOT_FOUND" };
   };
 }

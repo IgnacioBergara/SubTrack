@@ -1,9 +1,13 @@
+import { getExpenseDashboard } from "@/infrastructure/container";
+import { authenticate, unauthenticated } from "../authenticate";
+
 /**
  * GET /api/dashboard (RF-11)
  * 200 { currencies } · 401
  */
 export async function GET(request: Request): Promise<Response> {
-  // Pendiente (RF-11)
-  void request;
-  return Response.json({ errors: ["NOT_IMPLEMENTED"] }, { status: 501 });
+  const userId = await authenticate(request);
+  if (!userId) return unauthenticated();
+
+  return Response.json(await getExpenseDashboard({ userId }));
 }

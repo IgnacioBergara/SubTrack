@@ -1,6 +1,6 @@
-import type { CategoryNameError } from "@/domain/category";
-import type { CategoryView } from "./category-view";
-import type { CategoryRepository } from "./ports/category-repository";
+import { type CategoryNameError, categoryNameKey, validateCategoryName } from "@/domain/category";
+import { type CategoryView, toCategoryView } from "./category-view";
+import { type CategoryRepository, CategoryNameTakenError } from "./ports/category-repository";
 
 export interface RenameCategoryInput {
   /** Usuario autenticado; viene de la sesión. */
@@ -18,8 +18,32 @@ export interface RenameCategoryDeps {
 }
 
 /** RF-10: el dueño renombra su categoría; una ajena se trata como inexistente (RN-08). */
-export function makeRenameCategory(_deps: RenameCategoryDeps) {
-  return async function renameCategory(_input: RenameCategoryInput): Promise<RenameCategoryResult> {
-    throw new Error("Not implemented");
+export function makeRenameCategory({ categories }: RenameCategoryDeps) {
+  return async function renameCategory({
+    userId,
+    id,
+    name,
+  }: RenameCategoryInput): Promise<RenameCategoryResult> {
+    // Primero la propiedad: a quien no es dueño no se le valida nada (ADR 0007).
+    if (!(await categories.findOwned(userId, id))) return NOT_FOUND;
+
+    const validation = validateCategoryName(name);
+    if (!validation.ok) return validation;
+
+    // La misma clave en la misma categoría es solo un cambio de mayúsculas o espacios.
+    const nameKey = categoryNameKey(validation.name);
+    const holder = await categories.findByNameKey(userId, nameKey);
+    if (holder && holder.id !== id) return NAME_TAKEN;
+
+    try {
+      const renamed = await categories.renameOwned(userId, id, validation.name, nameKey);
+      return renamed ? { ok: true, category: toCategoryView(renamed) } : NOT_FOUND;
+    } catch (error) {
+      if (error instanceof CategoryNameTakenError) return NAME_TAKEN;
+      throw error;
+    }
   };
 }
+
+const NOT_FOUND = { ok: false, error: "NOT_FOUND" } as const;
+const NAME_TAKEN = { ok: false, error: "NAME_TAKEN" } as const;

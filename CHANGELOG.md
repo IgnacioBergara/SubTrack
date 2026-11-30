@@ -3,6 +3,23 @@
 Todos los cambios relevantes de SubTrack se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [0.3.0] - 2026-11-30
+
+CRUD de suscripciones: cada usuario crea, lista, edita, borra, pausa, reanuda y cancela las suyas.
+
+### Added
+
+- `POST /api/subscriptions`: crea una suscripción para el usuario de la sesión y devuelve su próxima renovación y su costo mensual (RF-06).
+- Validación de fecha de inicio (`YYYY-MM-DD` real, bisiestos incluidos) y de moneda (código de 3 letras, normalizado a mayúsculas). La moneda se guarda pero no se convierte (RF-06).
+- `GET /api/subscriptions?status=`: las suscripciones del usuario ordenadas por próxima renovación, con filtro opcional por estado. 500 suscripciones se listan en menos de 300 ms (RF-07, RNF-06).
+- `PATCH` y `DELETE /api/subscriptions/:id`: edición parcial validada como una suscripción completa, y borrado. Solo el dueño puede hacerlo (RF-08).
+- `POST /api/subscriptions/:id/status`: pausar, reanudar y cancelar, con el instante de cada cambio. Cancelar es definitivo, y una transición no permitida responde 409 (RF-09).
+- Una suscripción pausada o cancelada no tiene próxima renovación, cuesta 0 por mes y va al final del listado (RN-06).
+- Una suscripción ajena responde el mismo 404 que una inexistente, en todos los endpoints (RN-08, RNF-05).
+- "Hoy" se calcula como la fecha UTC del reloj inyectado (RNF-08).
+- Migraciones `create_subscriptions` y `add_subscription_status_changed_at`, con enums de Postgres para el ciclo y el estado.
+- ADR 0007 (aislamiento por usuario).
+
 ## [0.2.0] - 2026-11-28
 
 Cuentas de usuario: registro, login y logout con sesiones en PostgreSQL.
@@ -32,5 +49,6 @@ Primera release: el núcleo del dominio como funciones puras, sin framework ni b
 - Proyecto base: Next.js con TypeScript estricto, ESLint, Prettier, Vitest con umbrales de cobertura y CI en GitHub Actions.
 - ADRs iniciales en `docs/adr/`.
 
+[0.3.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v0.3.0
 [0.2.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v0.2.0
 [0.1.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v0.1.0

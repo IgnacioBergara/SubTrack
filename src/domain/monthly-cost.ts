@@ -17,9 +17,17 @@ const MONTHLY_FACTOR: Record<BillingCycle, { multiplier: number; divisor: number
  * RF-11: lo que cuesta en un año. Es exacto (sin redondeo): semanal × 52, mensual × 12,
  * trimestral × 4 y anual × 1.
  */
-export function yearlyEquivalentCents(_amountCents: number, _cycle: BillingCycle): number {
-  throw new Error("Not implemented");
+export function yearlyEquivalentCents(amountCents: number, cycle: BillingCycle): number {
+  return amountCents * CHARGES_PER_YEAR[cycle];
 }
+
+/** Cobros por año de cada ciclo; todos enteros, así el total anual no se redondea. */
+const CHARGES_PER_YEAR: Record<BillingCycle, number> = {
+  weekly: 52,
+  monthly: 12,
+  quarterly: 4,
+  yearly: 1,
+};
 
 export function monthlyEquivalentCents(amountCents: number, cycle: BillingCycle): number {
   const { multiplier, divisor } = MONTHLY_FACTOR[cycle];

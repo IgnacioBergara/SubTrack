@@ -1,11 +1,17 @@
+import { makeChangeSubscriptionStatus } from "@/application/change-subscription-status";
+import { makeCreateSubscription } from "@/application/create-subscription";
+import { makeDeleteSubscription } from "@/application/delete-subscription";
 import { makeGetSessionUser } from "@/application/get-session-user";
+import { makeListSubscriptions } from "@/application/list-subscriptions";
 import { makeLogin } from "@/application/login";
 import { makeLogout } from "@/application/logout";
 import { makeRegisterUser } from "@/application/register-user";
+import { makeUpdateSubscription } from "@/application/update-subscription";
 import { BcryptPasswordHasher } from "./bcrypt-password-hasher";
 import { CryptoSessionTokens } from "./crypto-session-tokens";
 import { prisma } from "./prisma/client";
 import { PrismaSessionRepository } from "./prisma-session-repository";
+import { PrismaSubscriptionRepository } from "./prisma-subscription-repository";
 import { PrismaUserRepository } from "./prisma-user-repository";
 import { SystemClock } from "./system-clock";
 
@@ -18,8 +24,14 @@ const hasher = new BcryptPasswordHasher();
 const sessions = new PrismaSessionRepository(prisma);
 const tokens = new CryptoSessionTokens();
 const clock = new SystemClock();
+const subscriptions = new PrismaSubscriptionRepository(prisma);
 
 export const registerUser = makeRegisterUser({ users, hasher });
 export const login = makeLogin({ users, hasher, sessions, tokens, clock });
 export const logout = makeLogout({ sessions, tokens });
 export const getSessionUser = makeGetSessionUser({ sessions, tokens, clock });
+export const createSubscription = makeCreateSubscription({ subscriptions, clock });
+export const listSubscriptions = makeListSubscriptions({ subscriptions, clock });
+export const updateSubscription = makeUpdateSubscription({ subscriptions, clock });
+export const deleteSubscription = makeDeleteSubscription({ subscriptions });
+export const changeSubscriptionStatus = makeChangeSubscriptionStatus({ subscriptions, clock });

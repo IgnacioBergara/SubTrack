@@ -8,12 +8,13 @@ datasource db {
 }
 
 model User {
-  id           String    @id @default(cuid())
+  id            String         @id @default(cuid())
   /// Normalizado por el dominio (trim + minúsculas); el índice único garantiza RF-04.
-  email        String    @unique
-  passwordHash String    @map("password_hash")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  sessions     Session[]
+  email         String         @unique
+  passwordHash  String         @map("password_hash")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  sessions      Session[]
+  subscriptions Subscription[]
 
   @@map("users")
 }
@@ -29,4 +30,41 @@ model Session {
 
   @@index([userId])
   @@map("sessions")
+}
+
+/// RN-01
+enum BillingCycle {
+  weekly
+  monthly
+  quarterly
+  yearly
+}
+
+/// RN-06
+enum SubscriptionStatus {
+  active
+  paused
+  cancelled
+}
+
+/// RF-06: cada suscripción pertenece a un único usuario (RN-08).
+model Subscription {
+  id              String             @id @default(cuid())
+  userId          String             @map("user_id")
+  user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name            String
+  /// Centavos enteros (ADR 0003).
+  amountCents     Int                @map("amount_cents")
+  /// ISO 4217; se guarda pero no se convierte.
+  currency        String             @db.Char(3)
+  cycle           BillingCycle
+  /// Fecha de calendario sin hora (ADR 0002).
+  startDate       DateTime           @map("start_date") @db.Date
+  status          SubscriptionStatus @default(active)
+  /// RF-09: instante del último cambio de estado (o de la creación).
+  statusChangedAt DateTime           @default(now()) @map("status_changed_at")
+  createdAt       DateTime           @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("subscriptions")
 }

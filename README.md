@@ -8,7 +8,7 @@ SaaS para registrar suscripciones (streaming, software, hosting, gimnasio), ver 
 | ------- | ----------------------------------------------------------- | ------------ |
 | v0.1    | Dominio puro: próxima renovación, costo mensual, validación | ✅ Publicada |
 | v0.2    | Cuentas: registro, login y sesión                           | ✅ Publicada |
-| v0.3    | CRUD de suscripciones                                       | Pendiente    |
+| v0.3    | CRUD de suscripciones                                       | ✅ Publicada |
 | v0.4    | Categorías y panel de gastos                                | Pendiente    |
 | v0.5    | Planes Free/Pro y pagos con Stripe (modo test)              | Pendiente    |
 | v0.6    | Avisos de renovación                                        | Pendiente    |
@@ -32,8 +32,9 @@ src/
 │   ├── next-renewal.ts             Próxima renovación (RN-02, RN-03)
 │   ├── monthly-cost.ts             Costo mensual equivalente (RN-04)
 │   ├── subscription-validation.ts  Validación de suscripciones (RN-05)
+│   ├── subscription-status.ts      Transiciones de estado (RF-09, RN-06)
 │   └── registration-validation.ts  Email y contraseña al registrarse (RF-04)
-├── application/     Casos de uso (registro, login, logout, sesión) y los ports que necesitan.
+├── application/     Casos de uso (cuentas y CRUD de suscripciones) y los ports que necesitan.
 │   ├── ports/                      Interfaces: repositorios, hasher, tokens, reloj
 │   └── testing/                    Dobles en memoria para los tests unitarios
 ├── infrastructure/  Adaptadores: Prisma, bcrypt, node:crypto, reloj del sistema.
@@ -47,13 +48,30 @@ src/
 
 ### API
 
-| Endpoint                  | Respuestas                                                  |
-| ------------------------- | ----------------------------------------------------------- |
-| `POST /api/auth/register` | 201 `{ user }` · 400 `{ errors }` · 409 `EMAIL_TAKEN`       |
-| `POST /api/auth/login`    | 200 `{ expiresAt }` + cookie de sesión · 400 · 401 genérico |
-| `POST /api/auth/logout`   | 204 y cookie borrada, haya o no una sesión abierta          |
+| Endpoint                             | Respuestas                                                  |
+| ------------------------------------ | ----------------------------------------------------------- |
+| `POST /api/auth/register`            | 201 `{ user }` · 400 `{ errors }` · 409 `EMAIL_TAKEN`       |
+| `POST /api/auth/login`               | 200 `{ expiresAt }` + cookie de sesión · 400 · 401 genérico |
+| `POST /api/auth/logout`              | 204 y cookie borrada, haya o no una sesión abierta          |
+| `POST /api/subscriptions`            | 201 `{ subscription }` · 400 `{ errors }` · 401             |
+| `GET /api/subscriptions?status=`     | 200 `{ subscriptions }` por próxima renovación · 400 · 401  |
+| `PATCH /api/subscriptions/:id`       | 200 `{ subscription }` · 400 · 401 · 404                    |
+| `DELETE /api/subscriptions/:id`      | 204 · 401 · 404                                             |
+| `POST /api/subscriptions/:id/status` | 200 `{ subscription }` · 400 · 401 · 404 · 409              |
 
-La sesión viaja en la cookie `subtrack_session` (`HttpOnly`, `Secure`, `SameSite=Lax`), y en la base se guarda solo el hash del token.
+- La sesión viaja en la cookie `subtrack_session` (`HttpOnly`, `Secure`, `SameSite=Lax`), y en la base se guarda solo el hash del token.
+- El usuario sale siempre de la sesión. Una suscripción ajena responde el mismo 404 que una inexistente ([ADR 0007](docs/adr/0007-aislamiento-por-usuario.md)).
+- Cada suscripción se devuelve con `nextRenewal` y `monthlyCostCents` calculados, nunca con su dueño.
+
+### Estados de una suscripción
+
+| Desde \ Acción | `pause`  | `resume` | `cancel`    |
+| -------------- | -------- | -------- | ----------- |
+| `active`       | `paused` | —        | `cancelled` |
+| `paused`       | —        | `active` | `cancelled` |
+| `cancelled`    | —        | —        | —           |
+
+Una acción que no figura responde 409 `INVALID_TRANSITION`. Una suscripción pausada o cancelada no tiene próxima renovación, cuesta 0 por mes y va al final del listado (RN-06).
 
 ## Decisiones (ADR)
 
@@ -63,6 +81,7 @@ La sesión viaja en la cookie `subtrack_session` (`HttpOnly`, `Secure`, `SameSit
 4. [GitFlow con merge commits](docs/adr/0004-gitflow-con-merge-commits.md)
 5. [Capas, ports y composition root](docs/adr/0005-capas-ports-y-composition-root.md)
 6. [Sesiones en la base de datos con cookie HttpOnly](docs/adr/0006-sesiones-en-base-de-datos.md)
+7. [Aislamiento por usuario](docs/adr/0007-aislamiento-por-usuario.md)
 
 ## Cómo correrlo
 
@@ -92,11 +111,11 @@ npm run format:check
 
 Los tests de integración aplican las migraciones al schema `test` antes de correr, así nunca tocan los datos de desarrollo. En el CI corren contra un servicio de Postgres.
 
-| Tipo        | Cantidad | Qué cubren                                                          |
-| ----------- | -------- | ------------------------------------------------------------------- |
-| Unitarios   | 95       | Dominio (100 % líneas y ramas), casos de uso y adaptadores sin base |
-| Integración | 39       | Repositorios de Prisma y endpoints de auth                          |
-| E2E         | 0        | —                                                                   |
+| Tipo        | Cantidad | Qué cubren                                                                          |
+| ----------- | -------- | ----------------------------------------------------------------------------------- |
+| Unitarios   | 189      | Dominio (100 % líneas y ramas), casos de uso y adaptadores sin base                 |
+| Integración | 114      | Repositorios de Prisma, endpoints, autorización por endpoint y rendimiento (RNF-06) |
+| E2E         | 0        | —                                                                                   |
 
 ## Flujo de trabajo
 

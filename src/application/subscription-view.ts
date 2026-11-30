@@ -35,7 +35,7 @@ export function toSubscriptionView(subscription: Subscription, today: string): S
     startDate,
     status,
     statusChangedAt: subscription.statusChangedAt.toISOString(),
-    categoryId: null, // Pendiente (RF-10): exponer la categoría.
+    categoryId: subscription.categoryId,
     // RN-06: una pausada o cancelada no se renueva ni suma a los totales.
     nextRenewal: status === "active" ? nextRenewal(startDate, cycle, today) : null,
     monthlyCostCents: status === "active" ? monthlyEquivalentCents(amountCents, cycle) : 0,

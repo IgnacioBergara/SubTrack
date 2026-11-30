@@ -3,9 +3,13 @@ import {
   type SubscriptionValidationError,
   validateSubscription,
 } from "@/domain/subscription-validation";
+import { canUseCategory } from "./category-ownership";
 import type { CategoryRepository } from "./ports/category-repository";
 import type { Clock } from "./ports/clock";
-import type { SubscriptionRepository } from "./ports/subscription-repository";
+import {
+  CategoryNotFoundError,
+  type SubscriptionRepository,
+} from "./ports/subscription-repository";
 import { type SubscriptionView, toSubscriptionView } from "./subscription-view";
 
 export type { SubscriptionView } from "./subscription-view";
@@ -33,24 +37,45 @@ export interface CreateSubscriptionDeps {
 }
 
 /** RF-06: crea una suscripción del usuario autenticado y devuelve su próxima renovación. */
-export function makeCreateSubscription({ subscriptions, clock }: CreateSubscriptionDeps) {
+export function makeCreateSubscription({
+  subscriptions,
+  categories,
+  clock,
+}: CreateSubscriptionDeps) {
   return async function createSubscription({
     userId,
-    ...data
+    categoryId = null,
+    ...fields
   }: CreateSubscriptionInput): Promise<CreateSubscriptionResult> {
-    const validation = validateSubscription(data);
-    if (!validation.ok) return validation;
+    // Todos los errores juntos: los de los campos y el de la categoría.
+    const validation = validateSubscription(fields);
+    const categoryOk = await canUseCategory(categories, userId, categoryId);
+    if (!validation.ok || !categoryOk) {
+      return {
+        ok: false,
+        errors: [
+          ...(validation.ok ? [] : validation.errors),
+          ...(categoryOk ? [] : (["CATEGORY_NOT_FOUND"] as const)),
+        ],
+      };
+    }
 
     // Un único instante: el estado "activa" empieza en el mismo momento que define "hoy".
     const now = clock.now();
-    const subscription = await subscriptions.create({
-      userId,
-      ...validation.value,
-      status: "active",
-      statusChangedAt: now,
-      categoryId: null, // Pendiente (RF-10): asignar la categoría pedida.
-    });
-
-    return { ok: true, subscription: toSubscriptionView(subscription, toIsoDate(now)) };
+    try {
+      const subscription = await subscriptions.create({
+        userId,
+        ...validation.value,
+        status: "active",
+        statusChangedAt: now,
+        categoryId,
+      });
+      return { ok: true, subscription: toSubscriptionView(subscription, toIsoDate(now)) };
+    } catch (error) {
+      // La categoría se borró entre la verificación y la escritura.
+      if (error instanceof CategoryNotFoundError)
+        return { ok: false, errors: ["CATEGORY_NOT_FOUND"] };
+      throw error;
+    }
   };
 }

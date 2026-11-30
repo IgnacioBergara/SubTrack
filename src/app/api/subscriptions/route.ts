@@ -2,6 +2,15 @@ import { createSubscription } from "@/infrastructure/container";
 import { authenticate, unauthenticated } from "../authenticate";
 
 /**
+ * GET /api/subscriptions?status= (RF-07)
+ * 200 { subscriptions } ordenadas por próxima renovación · 400 { errors: ["STATUS_INVALID"] }
+ * · 401 { errors: ["UNAUTHENTICATED"] }
+ */
+export async function GET(_request: Request): Promise<Response> {
+  throw new Error("Not implemented");
+}
+
+/**
  * POST /api/subscriptions (RF-06)
  * 201 { subscription } · 400 { errors } · 401 { errors: ["UNAUTHENTICATED"] }
  */

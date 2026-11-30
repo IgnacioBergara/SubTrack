@@ -58,6 +58,45 @@ describe("PrismaSubscriptionRepository", () => {
     });
   });
 
+  describe("findByUser", () => {
+    let beaId: string;
+
+    beforeEach(async () => {
+      const bea = await prisma.user.create({
+        data: { email: "bea@example.com", passwordHash: "hash-2" },
+      });
+      beaId = bea.id;
+    });
+
+    it("returns an empty list when the user has no subscriptions", async () => {
+      expect(await subscriptions.findByUser(anaId)).toEqual([]);
+    });
+
+    it("returns only the user's subscriptions, mapped to the domain (RN-08)", async () => {
+      const mine = await subscriptions.create(netflixFor(anaId));
+      await subscriptions.create({ ...netflixFor(beaId), name: "Bea's gym" });
+
+      expect(await subscriptions.findByUser(anaId)).toEqual([mine]);
+    });
+
+    it("returns every status when no filter is given", async () => {
+      await subscriptions.create(netflixFor(anaId));
+      await subscriptions.create({ ...netflixFor(anaId), status: "paused" });
+      await subscriptions.create({ ...netflixFor(anaId), status: "cancelled" });
+
+      const statuses = (await subscriptions.findByUser(anaId)).map((s) => s.status).sort();
+      expect(statuses).toEqual(["active", "cancelled", "paused"]);
+    });
+
+    it("filters by status within the user's subscriptions", async () => {
+      const paused = await subscriptions.create({ ...netflixFor(anaId), status: "paused" });
+      await subscriptions.create(netflixFor(anaId));
+      await subscriptions.create({ ...netflixFor(beaId), status: "paused" });
+
+      expect(await subscriptions.findByUser(anaId, { status: "paused" })).toEqual([paused]);
+    });
+  });
+
   it("deletes the user's subscriptions when the user is deleted", async () => {
     const created = await subscriptions.create(netflixFor(anaId));
 

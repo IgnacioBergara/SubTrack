@@ -64,4 +64,14 @@ describe("createCategory (RF-10)", () => {
       });
     });
   });
+
+  it("lets any other storage error propagate", async () => {
+    categories.create = async () => {
+      throw new Error("database unavailable");
+    };
+
+    await expect(createCategory({ userId: ANA, name: "Streaming" })).rejects.toThrow(
+      "database unavailable",
+    );
+  });
 });

@@ -65,6 +65,16 @@ describe("renameCategory (RF-10)", () => {
     });
   });
 
+  it("lets any other storage error propagate", async () => {
+    categories.renameOwned = async () => {
+      throw new Error("database unavailable");
+    };
+
+    await expect(renameCategory({ userId: ANA, id: streamingId, name: "Video" })).rejects.toThrow(
+      "database unavailable",
+    );
+  });
+
   describe("not the owner (RN-08)", () => {
     it("treats another user's category as not found and keeps its name", async () => {
       expect(await renameCategory({ userId: BEA, id: streamingId, name: "Hijacked" })).toEqual(

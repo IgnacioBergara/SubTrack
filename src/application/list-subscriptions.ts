@@ -1,6 +1,8 @@
+import { toIsoDate } from "@/domain/calendar-date";
+import { isSubscriptionStatus } from "@/domain/subscription";
 import type { Clock } from "./ports/clock";
 import type { SubscriptionRepository } from "./ports/subscription-repository";
-import type { SubscriptionView } from "./subscription-view";
+import { type SubscriptionView, toSubscriptionView } from "./subscription-view";
 
 export interface ListSubscriptionsInput {
   /** Usuario autenticado; viene de la sesión. */
@@ -19,10 +21,31 @@ export interface ListSubscriptionsDeps {
 }
 
 /** RF-07: las suscripciones del usuario, ordenadas por próxima renovación. */
-export function makeListSubscriptions(_deps: ListSubscriptionsDeps) {
-  return async function listSubscriptions(
-    _input: ListSubscriptionsInput,
-  ): Promise<ListSubscriptionsResult> {
-    throw new Error("Not implemented");
+export function makeListSubscriptions({ subscriptions, clock }: ListSubscriptionsDeps) {
+  return async function listSubscriptions({
+    userId,
+    status,
+  }: ListSubscriptionsInput): Promise<ListSubscriptionsResult> {
+    if (status !== undefined && !isSubscriptionStatus(status)) {
+      return { ok: false, error: "STATUS_INVALID" };
+    }
+
+    const today = toIsoDate(clock.now());
+    const views = (await subscriptions.findByUser(userId, { status })).map((subscription) =>
+      toSubscriptionView(subscription, today),
+    );
+
+    // La próxima renovación depende de "hoy", así que el orden se calcula acá y no en la base.
+    // Las fechas ISO se comparan como texto; a igual fecha, el nombre deja el orden estable.
+    return { ok: true, subscriptions: views.sort(byNextRenewalThenName) };
   };
+}
+
+function byNextRenewalThenName(a: SubscriptionView, b: SubscriptionView): number {
+  return compareText(a.nextRenewal, b.nextRenewal) || a.name.localeCompare(b.name);
+}
+
+/** Comparación por código de carácter, que es el orden cronológico de las fechas ISO. */
+function compareText(a: string, b: string): number {
+  return Number(a > b) - Number(a < b);
 }

@@ -13,6 +13,14 @@ const MONTHLY_FACTOR: Record<BillingCycle, { multiplier: number; divisor: number
  * Los importes se manejan en centavos enteros para evitar errores de punto flotante;
  * redondear a 2 decimales equivale a redondear al centavo más cercano.
  */
+/**
+ * RF-11: lo que cuesta en un año. Es exacto (sin redondeo): semanal × 52, mensual × 12,
+ * trimestral × 4 y anual × 1.
+ */
+export function yearlyEquivalentCents(_amountCents: number, _cycle: BillingCycle): number {
+  throw new Error("Not implemented");
+}
+
 export function monthlyEquivalentCents(amountCents: number, cycle: BillingCycle): number {
   const { multiplier, divisor } = MONTHLY_FACTOR[cycle];
   // Multiplicar primero mantiene el valor entero hasta la única división.

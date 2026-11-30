@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { NewSubscription } from "@/application/ports/subscription-repository";
+import type { Subscription } from "@/domain/subscription";
 import { PrismaSubscriptionRepository } from "./prisma-subscription-repository";
 
 const prisma = new PrismaClient();
@@ -94,6 +95,86 @@ describe("PrismaSubscriptionRepository", () => {
       await subscriptions.create({ ...netflixFor(beaId), status: "paused" });
 
       expect(await subscriptions.findByUser(anaId, { status: "paused" })).toEqual([paused]);
+    });
+  });
+
+  describe("operations on a single subscription (RN-08)", () => {
+    let beaId: string;
+    let netflix: Subscription;
+
+    beforeEach(async () => {
+      const bea = await prisma.user.create({
+        data: { email: "bea@example.com", passwordHash: "hash-2" },
+      });
+      beaId = bea.id;
+      netflix = await subscriptions.create(netflixFor(anaId));
+    });
+
+    describe("findOwned", () => {
+      it("returns the subscription to its owner", async () => {
+        expect(await subscriptions.findOwned(anaId, netflix.id)).toEqual(netflix);
+      });
+
+      it("returns null to another user", async () => {
+        expect(await subscriptions.findOwned(beaId, netflix.id)).toBeNull();
+      });
+
+      it("returns null for an id that does not exist", async () => {
+        expect(await subscriptions.findOwned(anaId, "missing-id")).toBeNull();
+      });
+    });
+
+    describe("updateOwned", () => {
+      const changes = {
+        name: "Netflix Premium",
+        amountCents: 2_499,
+        currency: "UYU",
+        cycle: "yearly",
+        startDate: "2024-02-29",
+      } as const;
+
+      it("updates the editable fields and returns the result", async () => {
+        const updated = await subscriptions.updateOwned(anaId, netflix.id, changes);
+
+        expect(updated).toEqual({ ...netflix, ...changes });
+        expect(await subscriptions.findOwned(anaId, netflix.id)).toEqual({
+          ...netflix,
+          ...changes,
+        });
+      });
+
+      it("keeps the owner and the status", async () => {
+        await prisma.subscription.update({ where: { id: netflix.id }, data: { status: "paused" } });
+
+        const updated = await subscriptions.updateOwned(anaId, netflix.id, changes);
+
+        expect(updated).toMatchObject({ userId: anaId, status: "paused" });
+      });
+
+      it("returns null and changes nothing for another user", async () => {
+        expect(await subscriptions.updateOwned(beaId, netflix.id, changes)).toBeNull();
+        expect(await subscriptions.findOwned(anaId, netflix.id)).toEqual(netflix);
+      });
+
+      it("returns null for an id that does not exist", async () => {
+        expect(await subscriptions.updateOwned(anaId, "missing-id", changes)).toBeNull();
+      });
+    });
+
+    describe("deleteOwned", () => {
+      it("deletes the owner's subscription and returns true", async () => {
+        expect(await subscriptions.deleteOwned(anaId, netflix.id)).toBe(true);
+        expect(await subscriptions.findOwned(anaId, netflix.id)).toBeNull();
+      });
+
+      it("returns false and keeps the subscription for another user", async () => {
+        expect(await subscriptions.deleteOwned(beaId, netflix.id)).toBe(false);
+        expect(await subscriptions.findOwned(anaId, netflix.id)).toEqual(netflix);
+      });
+
+      it("returns false for an id that does not exist", async () => {
+        expect(await subscriptions.deleteOwned(anaId, "missing-id")).toBe(false);
+      });
     });
   });
 

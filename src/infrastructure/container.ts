@@ -1,9 +1,11 @@
 import { makeCreateSubscription } from "@/application/create-subscription";
+import { makeDeleteSubscription } from "@/application/delete-subscription";
 import { makeGetSessionUser } from "@/application/get-session-user";
 import { makeListSubscriptions } from "@/application/list-subscriptions";
 import { makeLogin } from "@/application/login";
 import { makeLogout } from "@/application/logout";
 import { makeRegisterUser } from "@/application/register-user";
+import { makeUpdateSubscription } from "@/application/update-subscription";
 import { BcryptPasswordHasher } from "./bcrypt-password-hasher";
 import { CryptoSessionTokens } from "./crypto-session-tokens";
 import { prisma } from "./prisma/client";
@@ -29,3 +31,5 @@ export const logout = makeLogout({ sessions, tokens });
 export const getSessionUser = makeGetSessionUser({ sessions, tokens, clock });
 export const createSubscription = makeCreateSubscription({ subscriptions, clock });
 export const listSubscriptions = makeListSubscriptions({ subscriptions, clock });
+export const updateSubscription = makeUpdateSubscription({ subscriptions, clock });
+export const deleteSubscription = makeDeleteSubscription({ subscriptions });

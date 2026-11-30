@@ -41,6 +41,7 @@ export function makeCreateSubscription({ subscriptions, clock }: CreateSubscript
       userId,
       ...validation.value,
       status: "active",
+      statusChangedAt: new Date(0), // Pendiente (RF-09): registrar el instante de creación.
     });
 
     return { ok: true, subscription: toSubscriptionView(subscription, toIsoDate(clock.now())) };

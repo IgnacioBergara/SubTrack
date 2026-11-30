@@ -20,4 +20,6 @@ export interface Subscription {
   /** Fecha ISO `YYYY-MM-DD` del primer cobro. */
   startDate: string;
   status: SubscriptionStatus;
+  /** RF-09: instante del último cambio de estado; al crearla, el de la creación. */
+  statusChangedAt: Date;
 }

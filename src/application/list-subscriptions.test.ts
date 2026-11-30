@@ -16,6 +16,7 @@ function subscription(overrides: Partial<NewSubscription>): NewSubscription {
     cycle: "monthly",
     startDate: "2026-01-15",
     status: "active",
+    statusChangedAt: new Date("2026-01-15T10:30:00.000Z"),
     ...overrides,
   };
 }
@@ -62,6 +63,7 @@ describe("listSubscriptions (RF-07)", () => {
           cycle: "yearly",
           startDate: "2026-01-15",
           status: "active",
+          statusChangedAt: "2026-01-15T10:30:00.000Z",
           nextRenewal: "2027-01-15",
           monthlyCostCents: 1_000,
         },

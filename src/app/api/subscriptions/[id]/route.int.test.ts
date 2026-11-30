@@ -102,6 +102,7 @@ describe("PATCH /api/subscriptions/:id", () => {
           cycle: "yearly",
           startDate: "2099-05-01",
           status: "active",
+          statusChangedAt: expect.any(String),
           nextRenewal: "2099-05-01",
           monthlyCostCents: 2_000,
         },

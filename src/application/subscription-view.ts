@@ -12,6 +12,8 @@ export interface SubscriptionView {
   cycle: BillingCycle;
   startDate: string;
   status: SubscriptionStatus;
+  /** RF-09: instante ISO del último cambio de estado. */
+  statusChangedAt: string;
   /** RN-02 / RN-03, calculada con el "hoy" del Clock. null si no está activa (RN-06). */
   nextRenewal: string | null;
   /** RN-04. 0 si no está activa (RN-06). */
@@ -30,6 +32,7 @@ export function toSubscriptionView(subscription: Subscription, today: string): S
     cycle,
     startDate,
     status,
+    statusChangedAt: "", // Pendiente (RF-09): exponer el instante del cambio de estado.
     // RN-06: una pausada o cancelada no se renueva ni suma a los totales.
     nextRenewal: status === "active" ? nextRenewal(startDate, cycle, today) : null,
     monthlyCostCents: status === "active" ? monthlyEquivalentCents(amountCents, cycle) : 0,

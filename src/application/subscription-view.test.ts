@@ -13,6 +13,7 @@ const netflix: Subscription = {
   cycle: "yearly",
   startDate: "2026-01-15",
   status: "active",
+  statusChangedAt: new Date("2026-01-15T10:30:00.000Z"),
 };
 
 describe("toSubscriptionView", () => {
@@ -25,6 +26,7 @@ describe("toSubscriptionView", () => {
       cycle: "yearly",
       startDate: "2026-01-15",
       status: "active",
+      statusChangedAt: "2026-01-15T10:30:00.000Z",
       nextRenewal: "2027-01-15",
       monthlyCostCents: 1_000,
     });

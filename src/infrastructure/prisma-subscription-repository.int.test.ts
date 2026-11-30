@@ -18,6 +18,7 @@ function netflixFor(userId: string): NewSubscription {
     cycle: "monthly",
     startDate: "2026-01-31",
     status: "active",
+    statusChangedAt: new Date("2026-01-31T10:30:00.123Z"),
   };
 }
 
@@ -158,6 +159,36 @@ describe("PrismaSubscriptionRepository", () => {
 
       it("returns null for an id that does not exist", async () => {
         expect(await subscriptions.updateOwned(anaId, "missing-id", changes)).toBeNull();
+      });
+    });
+
+    describe("updateStatusOwned (RF-09)", () => {
+      const changedAt = new Date("2026-12-01T08:15:00.456Z");
+
+      it("changes the status and its instant and returns the result", async () => {
+        const updated = await subscriptions.updateStatusOwned(
+          anaId,
+          netflix.id,
+          "paused",
+          changedAt,
+        );
+
+        const expected = { ...netflix, status: "paused", statusChangedAt: changedAt };
+        expect(updated).toEqual(expected);
+        expect(await subscriptions.findOwned(anaId, netflix.id)).toEqual(expected);
+      });
+
+      it("returns null and changes nothing for another user", async () => {
+        expect(
+          await subscriptions.updateStatusOwned(beaId, netflix.id, "cancelled", changedAt),
+        ).toBeNull();
+        expect(await subscriptions.findOwned(anaId, netflix.id)).toEqual(netflix);
+      });
+
+      it("returns null for an id that does not exist", async () => {
+        expect(
+          await subscriptions.updateStatusOwned(anaId, "missing-id", "paused", changedAt),
+        ).toBeNull();
       });
     });
 

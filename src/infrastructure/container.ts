@@ -1,5 +1,6 @@
 import { makeCreateSubscription } from "@/application/create-subscription";
 import { makeGetSessionUser } from "@/application/get-session-user";
+import { makeListSubscriptions } from "@/application/list-subscriptions";
 import { makeLogin } from "@/application/login";
 import { makeLogout } from "@/application/logout";
 import { makeRegisterUser } from "@/application/register-user";
@@ -27,3 +28,4 @@ export const login = makeLogin({ users, hasher, sessions, tokens, clock });
 export const logout = makeLogout({ sessions, tokens });
 export const getSessionUser = makeGetSessionUser({ sessions, tokens, clock });
 export const createSubscription = makeCreateSubscription({ subscriptions, clock });
+export const listSubscriptions = makeListSubscriptions({ subscriptions, clock });

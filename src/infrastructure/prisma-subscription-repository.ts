@@ -1,6 +1,7 @@
 import type { PrismaClient, Subscription as SubscriptionRow } from "@prisma/client";
 import type {
   NewSubscription,
+  SubscriptionFilter,
   SubscriptionRepository,
 } from "@/application/ports/subscription-repository";
 import { toIsoDate } from "@/domain/calendar-date";
@@ -15,6 +16,14 @@ export class PrismaSubscriptionRepository implements SubscriptionRepository {
       data: { ...data, startDate: fromIsoDate(startDate) },
     });
     return toDomain(row);
+  }
+
+  async findByUser(userId: string, filter: SubscriptionFilter = {}): Promise<Subscription[]> {
+    // El índice por user_id hace que la consulta no recorra las suscripciones de otros.
+    const rows = await this.prisma.subscription.findMany({
+      where: { userId, ...(filter.status ? { status: filter.status } : {}) },
+    });
+    return rows.map(toDomain);
   }
 }
 

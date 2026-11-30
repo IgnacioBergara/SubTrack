@@ -3,6 +3,21 @@
 Todos los cambios relevantes de SubTrack se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [0.4.0] - 2026-11-30
+
+Categorías y panel de gastos: cada usuario agrupa sus suscripciones y ve cuánto gasta por mes y por año.
+
+### Added
+
+- `GET` y `POST /api/categories`: las categorías del usuario, ordenadas por nombre en español, y su alta. El nombre se normaliza (sin espacios sobrantes, hasta 40 caracteres) y es único por usuario sin distinguir mayúsculas, garantizado por un índice único (RF-10).
+- `PATCH` y `DELETE /api/categories/:id`: renombrar y borrar. Una categoría que usa alguna suscripción no se borra y responde 409 `CATEGORY_IN_USE`. Una categoría ajena responde el mismo 404 que una inexistente (RF-10, RN-08).
+- Las suscripciones aceptan `categoryId` al crearlas y editarlas (`null` las deja sin categoría). Una categoría ajena o inexistente responde 400 `CATEGORY_NOT_FOUND` (RF-10).
+- `GET /api/subscriptions?categoryId=`: filtro por categoría, combinable con el filtro por estado (RF-07, RF-10).
+- `GET /api/dashboard`: total mensual, total anual y desglose por categoría de las suscripciones activas, con un bloque por moneda (RF-11, RN-06).
+- Costo anual exacto por ciclo: semanal × 52, mensual × 12, trimestral × 4 y anual × 1 (RF-11).
+- Migración `create_categories`, con la clave foránea de la suscripción en `NO ACTION` para que la base impida borrar una categoría en uso.
+- ADR 0008 (totales del panel de gastos).
+
 ## [0.3.0] - 2026-11-30
 
 CRUD de suscripciones: cada usuario crea, lista, edita, borra, pausa, reanuda y cancela las suyas.
@@ -49,6 +64,7 @@ Primera release: el núcleo del dominio como funciones puras, sin framework ni b
 - Proyecto base: Next.js con TypeScript estricto, ESLint, Prettier, Vitest con umbrales de cobertura y CI en GitHub Actions.
 - ADRs iniciales en `docs/adr/`.
 
+[0.4.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v0.4.0
 [0.3.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v0.3.0
 [0.2.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v0.2.0
 [0.1.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v0.1.0

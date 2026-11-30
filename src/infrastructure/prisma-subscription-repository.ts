@@ -18,8 +18,12 @@ export class PrismaSubscriptionRepository implements SubscriptionRepository {
     return toDomain(row);
   }
 
-  async findByUser(_userId: string, _filter?: SubscriptionFilter): Promise<Subscription[]> {
-    throw new Error("Not implemented");
+  async findByUser(userId: string, filter: SubscriptionFilter = {}): Promise<Subscription[]> {
+    // El índice por user_id hace que la consulta no recorra las suscripciones de otros.
+    const rows = await this.prisma.subscription.findMany({
+      where: { userId, ...(filter.status ? { status: filter.status } : {}) },
+    });
+    return rows.map(toDomain);
   }
 }
 

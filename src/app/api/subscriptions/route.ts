@@ -1,4 +1,4 @@
-import { createSubscription } from "@/infrastructure/container";
+import { createSubscription, listSubscriptions } from "@/infrastructure/container";
 import { authenticate, unauthenticated } from "../authenticate";
 
 /**
@@ -6,8 +6,17 @@ import { authenticate, unauthenticated } from "../authenticate";
  * 200 { subscriptions } ordenadas por próxima renovación · 400 { errors: ["STATUS_INVALID"] }
  * · 401 { errors: ["UNAUTHENTICATED"] }
  */
-export async function GET(_request: Request): Promise<Response> {
-  throw new Error("Not implemented");
+export async function GET(request: Request): Promise<Response> {
+  const userId = await authenticate(request);
+  if (!userId) return unauthenticated();
+
+  // null (sin parámetro) significa sin filtro; "" se pasa tal cual y el caso de uso lo rechaza.
+  const status = new URL(request.url).searchParams.get("status") ?? undefined;
+
+  const result = await listSubscriptions({ userId, status });
+  if (!result.ok) return Response.json({ errors: [result.error] }, { status: 400 });
+
+  return Response.json({ subscriptions: result.subscriptions });
 }
 
 /**

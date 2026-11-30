@@ -85,6 +85,17 @@ describe("getExpenseDashboard (RF-11)", () => {
     expect(currencies.map((c) => c.currency)).toEqual(["USD", "UYU"]);
   });
 
+  it("leaves the name null when the category is not among the user's", async () => {
+    // La FK lo impide en la base; el panel igual no se rompe si llega un id desconocido.
+    await subscriptions.create(subscription({ categoryId: "cat-unknown" }));
+
+    const { currencies } = await getExpenseDashboard({ userId: ANA });
+
+    expect(currencies[0]?.categories).toEqual([
+      { categoryId: "cat-unknown", name: null, monthlyCents: 1_000, yearlyCents: 12_000 },
+    ]);
+  });
+
   it("asks the repository only for active subscriptions", async () => {
     const filters: unknown[] = [];
     const findByUser = subscriptions.findByUser.bind(subscriptions);

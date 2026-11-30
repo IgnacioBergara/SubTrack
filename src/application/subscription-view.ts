@@ -32,7 +32,7 @@ export function toSubscriptionView(subscription: Subscription, today: string): S
     cycle,
     startDate,
     status,
-    statusChangedAt: "", // Pendiente (RF-09): exponer el instante del cambio de estado.
+    statusChangedAt: subscription.statusChangedAt.toISOString(),
     // RN-06: una pausada o cancelada no se renueva ni suma a los totales.
     nextRenewal: status === "active" ? nextRenewal(startDate, cycle, today) : null,
     monthlyCostCents: status === "active" ? monthlyEquivalentCents(amountCents, cycle) : 0,

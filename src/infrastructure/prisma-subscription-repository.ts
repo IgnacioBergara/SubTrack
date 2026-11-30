@@ -56,12 +56,21 @@ export class PrismaSubscriptionRepository implements SubscriptionRepository {
   }
 
   async updateStatusOwned(
-    _userId: string,
-    _id: string,
-    _status: SubscriptionStatus,
-    _changedAt: Date,
+    userId: string,
+    id: string,
+    status: SubscriptionStatus,
+    changedAt: Date,
   ): Promise<Subscription | null> {
-    throw new Error("Not implemented");
+    try {
+      const row = await this.prisma.subscription.update({
+        where: { id, userId },
+        data: { status, statusChangedAt: changedAt },
+      });
+      return toDomain(row);
+    } catch (error) {
+      if (isRecordNotFound(error)) return null;
+      throw error;
+    }
   }
 }
 

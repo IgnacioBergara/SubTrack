@@ -1,6 +1,7 @@
 import type { PrismaClient, Subscription as SubscriptionRow } from "@prisma/client";
 import type {
   NewSubscription,
+  SubscriptionChanges,
   SubscriptionFilter,
   SubscriptionRepository,
 } from "@/application/ports/subscription-repository";
@@ -24,6 +25,22 @@ export class PrismaSubscriptionRepository implements SubscriptionRepository {
       where: { userId, ...(filter.status ? { status: filter.status } : {}) },
     });
     return rows.map(toDomain);
+  }
+
+  async findOwned(_userId: string, _id: string): Promise<Subscription | null> {
+    throw new Error("Not implemented");
+  }
+
+  async updateOwned(
+    _userId: string,
+    _id: string,
+    _changes: SubscriptionChanges,
+  ): Promise<Subscription | null> {
+    throw new Error("Not implemented");
+  }
+
+  async deleteOwned(_userId: string, _id: string): Promise<boolean> {
+    throw new Error("Not implemented");
   }
 }
 

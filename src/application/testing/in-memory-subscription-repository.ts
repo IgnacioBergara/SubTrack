@@ -1,6 +1,7 @@
 import type { Subscription } from "@/domain/subscription";
 import type {
   NewSubscription,
+  SubscriptionChanges,
   SubscriptionFilter,
   SubscriptionRepository,
 } from "../ports/subscription-repository";
@@ -21,6 +22,28 @@ export class InMemorySubscriptionRepository implements SubscriptionRepository {
       .filter((s) => s.userId === userId)
       .filter((s) => filter.status === undefined || s.status === filter.status)
       .map((s) => ({ ...s }));
+  }
+
+  async findOwned(userId: string, id: string): Promise<Subscription | null> {
+    const subscription = this.subscriptions.get(id);
+    return subscription?.userId === userId ? { ...subscription } : null;
+  }
+
+  async updateOwned(
+    userId: string,
+    id: string,
+    changes: SubscriptionChanges,
+  ): Promise<Subscription | null> {
+    const current = await this.findOwned(userId, id);
+    if (!current) return null;
+    const updated = { ...current, ...changes };
+    this.subscriptions.set(id, updated);
+    return { ...updated };
+  }
+
+  async deleteOwned(userId: string, id: string): Promise<boolean> {
+    if (!(await this.findOwned(userId, id))) return false;
+    return this.subscriptions.delete(id);
   }
 
   /** Solo para aserciones en tests. */

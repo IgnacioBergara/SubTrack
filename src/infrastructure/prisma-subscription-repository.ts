@@ -1,4 +1,4 @@
-import type { PrismaClient, Subscription as SubscriptionRow } from "@prisma/client";
+import { Prisma, type PrismaClient, type Subscription as SubscriptionRow } from "@prisma/client";
 import type {
   NewSubscription,
   SubscriptionChanges,
@@ -27,20 +27,32 @@ export class PrismaSubscriptionRepository implements SubscriptionRepository {
     return rows.map(toDomain);
   }
 
-  async findOwned(_userId: string, _id: string): Promise<Subscription | null> {
-    throw new Error("Not implemented");
+  async findOwned(userId: string, id: string): Promise<Subscription | null> {
+    const row = await this.prisma.subscription.findFirst({ where: { id, userId } });
+    return row ? toDomain(row) : null;
   }
 
   async updateOwned(
-    _userId: string,
-    _id: string,
-    _changes: SubscriptionChanges,
+    userId: string,
+    id: string,
+    { startDate, ...changes }: SubscriptionChanges,
   ): Promise<Subscription | null> {
-    throw new Error("Not implemented");
+    try {
+      // Un solo UPDATE ... WHERE id = ? AND user_id = ?: la propiedad se verifica al escribir.
+      const row = await this.prisma.subscription.update({
+        where: { id, userId },
+        data: { ...changes, startDate: fromIsoDate(startDate) },
+      });
+      return toDomain(row);
+    } catch (error) {
+      if (isRecordNotFound(error)) return null;
+      throw error;
+    }
   }
 
-  async deleteOwned(_userId: string, _id: string): Promise<boolean> {
-    throw new Error("Not implemented");
+  async deleteOwned(userId: string, id: string): Promise<boolean> {
+    const { count } = await this.prisma.subscription.deleteMany({ where: { id, userId } });
+    return count > 0;
   }
 }
 
@@ -50,6 +62,13 @@ export class PrismaSubscriptionRepository implements SubscriptionRepository {
  */
 function fromIsoDate(isoDate: string): Date {
   return new Date(`${isoDate}T00:00:00.000Z`);
+}
+
+/** Código de Prisma cuando el registro a modificar no existe (o no cumple el where). */
+const RECORD_NOT_FOUND = "P2025";
+
+function isRecordNotFound(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === RECORD_NOT_FOUND;
 }
 
 function toDomain(row: SubscriptionRow): Subscription {

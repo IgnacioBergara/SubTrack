@@ -21,6 +21,7 @@ export class InMemorySubscriptionRepository implements SubscriptionRepository {
     return this.all()
       .filter((s) => s.userId === userId)
       .filter((s) => filter.status === undefined || s.status === filter.status)
+      .filter((s) => filter.categoryId === undefined || s.categoryId === filter.categoryId)
       .map((s) => ({ ...s }));
   }
 

@@ -85,6 +85,7 @@ describe("POST /api/subscriptions/:id/status", () => {
           startDate: "2099-03-01",
           status: "paused",
           statusChangedAt: expect.any(String),
+          categoryId: null,
           nextRenewal: null,
           monthlyCostCents: 0,
         },

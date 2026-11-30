@@ -3,8 +3,13 @@ import {
   type SubscriptionValidationError,
   validateSubscription,
 } from "@/domain/subscription-validation";
+import { canUseCategory } from "./category-ownership";
+import type { CategoryRepository } from "./ports/category-repository";
 import type { Clock } from "./ports/clock";
-import type { SubscriptionRepository } from "./ports/subscription-repository";
+import {
+  CategoryNotFoundError,
+  type SubscriptionRepository,
+} from "./ports/subscription-repository";
 import { type SubscriptionView, toSubscriptionView } from "./subscription-view";
 
 /** Edición parcial: solo se cambian los campos presentes, sin validar todavía. */
@@ -14,6 +19,8 @@ export interface SubscriptionEdit {
   cycle?: string;
   startDate?: string;
   currency?: string;
+  /** RF-10: id de una categoría propia, o null para dejarla sin categoría. */
+  categoryId?: string | null;
 }
 
 export interface UpdateSubscriptionInput {
@@ -26,15 +33,24 @@ export interface UpdateSubscriptionInput {
 export type UpdateSubscriptionResult =
   | { ok: true; subscription: SubscriptionView }
   | { ok: false; error: "NOT_FOUND" }
-  | { ok: false; error: "VALIDATION_FAILED"; errors: SubscriptionValidationError[] };
+  | {
+      ok: false;
+      error: "VALIDATION_FAILED";
+      errors: (SubscriptionValidationError | "CATEGORY_NOT_FOUND")[];
+    };
 
 export interface UpdateSubscriptionDeps {
   subscriptions: SubscriptionRepository;
+  categories: CategoryRepository;
   clock: Clock;
 }
 
 /** RF-08: el dueño edita su suscripción; una ajena se trata como inexistente (RN-08). */
-export function makeUpdateSubscription({ subscriptions, clock }: UpdateSubscriptionDeps) {
+export function makeUpdateSubscription({
+  subscriptions,
+  categories,
+  clock,
+}: UpdateSubscriptionDeps) {
   return async function updateSubscription({
     userId,
     id,
@@ -52,16 +68,38 @@ export function makeUpdateSubscription({ subscriptions, clock }: UpdateSubscript
       startDate: changes.startDate ?? current.startDate,
       currency: changes.currency ?? current.currency,
     });
-    if (!validation.ok) {
-      return { ok: false, error: "VALIDATION_FAILED", errors: validation.errors };
+
+    // undefined = no se mencionó y se conserva; null = se saca la categoría.
+    const categoryId = changes.categoryId === undefined ? current.categoryId : changes.categoryId;
+    const categoryOk =
+      categoryId === current.categoryId || (await canUseCategory(categories, userId, categoryId));
+
+    if (!validation.ok || !categoryOk) {
+      return validationFailed([
+        ...(validation.ok ? [] : validation.errors),
+        ...(categoryOk ? [] : (["CATEGORY_NOT_FOUND"] as const)),
+      ]);
     }
 
-    // Si la borraron entre la lectura y la escritura, updateOwned no encuentra nada.
-    const updated = await subscriptions.updateOwned(userId, id, validation.value);
-    if (!updated) return NOT_FOUND;
-
-    return { ok: true, subscription: toSubscriptionView(updated, toIsoDate(clock.now())) };
+    try {
+      // Si la borraron entre la lectura y la escritura, updateOwned no encuentra nada.
+      const updated = await subscriptions.updateOwned(userId, id, {
+        ...validation.value,
+        categoryId,
+      });
+      if (!updated) return NOT_FOUND;
+      return { ok: true, subscription: toSubscriptionView(updated, toIsoDate(clock.now())) };
+    } catch (error) {
+      if (error instanceof CategoryNotFoundError) return validationFailed(["CATEGORY_NOT_FOUND"]);
+      throw error;
+    }
   };
 }
 
 const NOT_FOUND = { ok: false, error: "NOT_FOUND" } as const;
+
+function validationFailed(
+  errors: (SubscriptionValidationError | "CATEGORY_NOT_FOUND")[],
+): UpdateSubscriptionResult {
+  return { ok: false, error: "VALIDATION_FAILED", errors };
+}

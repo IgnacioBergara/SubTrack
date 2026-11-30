@@ -14,6 +14,7 @@ const netflix: Subscription = {
   startDate: "2026-01-15",
   status: "active",
   statusChangedAt: new Date("2026-01-15T10:30:00.000Z"),
+  categoryId: null,
 };
 
 describe("toSubscriptionView", () => {
@@ -27,6 +28,7 @@ describe("toSubscriptionView", () => {
       startDate: "2026-01-15",
       status: "active",
       statusChangedAt: "2026-01-15T10:30:00.000Z",
+      categoryId: null,
       nextRenewal: "2027-01-15",
       monthlyCostCents: 1_000,
     });
@@ -34,6 +36,12 @@ describe("toSubscriptionView", () => {
 
   it("never includes the owner", () => {
     expect(toSubscriptionView(netflix, TODAY)).not.toHaveProperty("userId");
+  });
+
+  it("includes the category id (RF-10)", () => {
+    expect(toSubscriptionView({ ...netflix, categoryId: "cat-7" }, TODAY)).toMatchObject({
+      categoryId: "cat-7",
+    });
   });
 
   it.each(["paused", "cancelled"] as const)(

@@ -20,6 +20,7 @@ function netflix(status: SubscriptionStatus = "active"): NewSubscription {
     startDate: "2026-01-15",
     status,
     statusChangedAt: CREATED_AT,
+    categoryId: null,
   };
 }
 
@@ -51,6 +52,7 @@ describe("changeSubscriptionStatus (RF-09)", () => {
           startDate: "2026-01-15",
           status: "paused",
           statusChangedAt: NOW,
+          categoryId: null,
           nextRenewal: null,
           monthlyCostCents: 0,
         },

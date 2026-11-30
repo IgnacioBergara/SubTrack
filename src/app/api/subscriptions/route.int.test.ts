@@ -70,6 +70,7 @@ describe("POST /api/subscriptions", () => {
           startDate: "2099-03-01",
           status: "active",
           statusChangedAt: expect.any(String),
+          categoryId: null,
           nextRenewal: "2099-03-01",
           monthlyCostCents: 1_000,
         },
@@ -137,11 +138,41 @@ describe("POST /api/subscriptions", () => {
       ["is missing a field", { ...netflix, currency: undefined }],
       ["has a string amount", { ...netflix, amountCents: "12000" }],
       ["has a non-string name", { ...netflix, name: 42 }],
+      ["has a numeric categoryId", { ...netflix, categoryId: 7 }],
     ])("responds 400 when the body %s", async (_case, body) => {
       const response = await create(body, anaCookie);
 
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual(INVALID_BODY);
+    });
+  });
+
+  describe("category (RF-10)", () => {
+    it("assigns one of the user's categories and returns it", async () => {
+      const video = await prisma.category.create({
+        data: { userId: anaId, name: "Video", nameKey: "video" },
+      });
+
+      const response = await create({ ...netflix, categoryId: video.id }, anaCookie);
+
+      expect(response.status).toBe(201);
+      expect(await response.json()).toMatchObject({ subscription: { categoryId: video.id } });
+      expect(await prisma.subscription.findFirstOrThrow()).toMatchObject({ categoryId: video.id });
+    });
+
+    it("responds 400 CATEGORY_NOT_FOUND for another user's category and stores nothing (RN-08)", async () => {
+      const bea = await prisma.user.create({
+        data: { email: "bea@example.com", passwordHash: "hash-2" },
+      });
+      const gym = await prisma.category.create({
+        data: { userId: bea.id, name: "Gym", nameKey: "gym" },
+      });
+
+      const response = await create({ ...netflix, categoryId: gym.id }, anaCookie);
+
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ errors: ["CATEGORY_NOT_FOUND"] });
+      expect(await prisma.subscription.count()).toBe(0);
     });
   });
 });

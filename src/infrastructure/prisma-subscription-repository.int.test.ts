@@ -1,6 +1,9 @@
 import { PrismaClient } from "@prisma/client";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import type { NewSubscription } from "@/application/ports/subscription-repository";
+import {
+  CategoryNotFoundError,
+  type NewSubscription,
+} from "@/application/ports/subscription-repository";
 import type { Subscription } from "@/domain/subscription";
 import { PrismaSubscriptionRepository } from "./prisma-subscription-repository";
 
@@ -8,6 +11,11 @@ const prisma = new PrismaClient();
 const subscriptions = new PrismaSubscriptionRepository(prisma);
 
 let anaId: string;
+
+/** Crea una categoría directo en la base y devuelve su id. */
+async function categoryFor(userId: string, name: string): Promise<string> {
+  return (await prisma.category.create({ data: { userId, name, nameKey: name } })).id;
+}
 
 function netflixFor(userId: string): NewSubscription {
   return {
@@ -19,6 +27,7 @@ function netflixFor(userId: string): NewSubscription {
     startDate: "2026-01-31",
     status: "active",
     statusChangedAt: new Date("2026-01-31T10:30:00.123Z"),
+    categoryId: null,
   };
 }
 
@@ -97,6 +106,56 @@ describe("PrismaSubscriptionRepository", () => {
 
       expect(await subscriptions.findByUser(anaId, { status: "paused" })).toEqual([paused]);
     });
+
+    it("filters by category, alone or together with the status (RF-07)", async () => {
+      const video = await categoryFor(anaId, "video");
+      const music = await categoryFor(anaId, "music");
+      const netflix = await subscriptions.create({ ...netflixFor(anaId), categoryId: video });
+      const disney = await subscriptions.create({
+        ...netflixFor(anaId),
+        categoryId: video,
+        status: "paused",
+      });
+      await subscriptions.create({ ...netflixFor(anaId), categoryId: music, status: "paused" });
+      await subscriptions.create(netflixFor(anaId));
+
+      const inVideo = await subscriptions.findByUser(anaId, { categoryId: video });
+      expect(inVideo.map((s) => s.id).sort()).toEqual([netflix.id, disney.id].sort());
+      expect(
+        await subscriptions.findByUser(anaId, { categoryId: video, status: "paused" }),
+      ).toEqual([disney]);
+    });
+  });
+
+  describe("category references (RF-10)", () => {
+    it("keeps the category of a subscription", async () => {
+      const video = await categoryFor(anaId, "video");
+
+      const created = await subscriptions.create({ ...netflixFor(anaId), categoryId: video });
+
+      expect(await subscriptions.findOwned(anaId, created.id)).toMatchObject({ categoryId: video });
+    });
+
+    it("throws CategoryNotFoundError when creating with a category that does not exist", async () => {
+      await expect(
+        subscriptions.create({ ...netflixFor(anaId), categoryId: "missing-category" }),
+      ).rejects.toBeInstanceOf(CategoryNotFoundError);
+    });
+
+    it("throws CategoryNotFoundError when updating to a category that does not exist", async () => {
+      const created = await subscriptions.create(netflixFor(anaId));
+
+      await expect(
+        subscriptions.updateOwned(anaId, created.id, {
+          name: created.name,
+          amountCents: created.amountCents,
+          currency: created.currency,
+          cycle: created.cycle,
+          startDate: created.startDate,
+          categoryId: "missing-category",
+        }),
+      ).rejects.toBeInstanceOf(CategoryNotFoundError);
+    });
   });
 
   describe("operations on a single subscription (RN-08)", () => {
@@ -132,6 +191,7 @@ describe("PrismaSubscriptionRepository", () => {
         currency: "UYU",
         cycle: "yearly",
         startDate: "2024-02-29",
+        categoryId: null,
       } as const;
 
       it("updates the editable fields and returns the result", async () => {

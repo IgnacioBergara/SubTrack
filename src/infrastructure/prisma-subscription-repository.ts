@@ -1,6 +1,7 @@
 import type { PrismaClient, Subscription as SubscriptionRow } from "@prisma/client";
 import type {
   NewSubscription,
+  SubscriptionFilter,
   SubscriptionRepository,
 } from "@/application/ports/subscription-repository";
 import { toIsoDate } from "@/domain/calendar-date";
@@ -15,6 +16,10 @@ export class PrismaSubscriptionRepository implements SubscriptionRepository {
       data: { ...data, startDate: fromIsoDate(startDate) },
     });
     return toDomain(row);
+  }
+
+  async findByUser(_userId: string, _filter?: SubscriptionFilter): Promise<Subscription[]> {
+    throw new Error("Not implemented");
   }
 }
 

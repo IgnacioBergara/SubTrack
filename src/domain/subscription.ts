@@ -4,6 +4,11 @@ import type { BillingCycle } from "./billing-cycle";
 export const SUBSCRIPTION_STATUSES = ["active", "paused", "cancelled"] as const;
 export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 
+/** Narrowing de un string externo (query string, body) a un estado conocido. */
+export function isSubscriptionStatus(_value: string): _value is SubscriptionStatus {
+  throw new Error("Not implemented");
+}
+
 /** Una suscripción guardada, siempre de un único usuario (RN-08). */
 export interface Subscription {
   id: string;

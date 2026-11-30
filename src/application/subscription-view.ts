@@ -30,7 +30,8 @@ export function toSubscriptionView(subscription: Subscription, today: string): S
     cycle,
     startDate,
     status,
-    nextRenewal: nextRenewal(startDate, cycle, today),
-    monthlyCostCents: monthlyEquivalentCents(amountCents, cycle),
+    // RN-06: una pausada o cancelada no se renueva ni suma a los totales.
+    nextRenewal: status === "active" ? nextRenewal(startDate, cycle, today) : null,
+    monthlyCostCents: status === "active" ? monthlyEquivalentCents(amountCents, cycle) : 0,
   };
 }

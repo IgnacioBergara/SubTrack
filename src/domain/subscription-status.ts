@@ -9,17 +9,28 @@ export type StatusTransitionResult =
   | { ok: false; error: "INVALID_TRANSITION" };
 
 /** Narrowing de un string externo (body) a una acción conocida. */
-export function isStatusAction(_value: string): _value is StatusAction {
-  throw new Error("Not implemented");
+export function isStatusAction(value: string): value is StatusAction {
+  return (STATUS_ACTIONS as readonly string[]).includes(value);
 }
+
+/**
+ * Tabla de transiciones: estado de destino de cada acción según el estado actual.
+ * Una acción ausente no está permitida desde ese estado.
+ */
+const TRANSITIONS: Record<SubscriptionStatus, Partial<Record<StatusAction, SubscriptionStatus>>> = {
+  active: { pause: "paused", cancel: "cancelled" },
+  paused: { resume: "active", cancel: "cancelled" },
+  cancelled: {},
+};
 
 /**
  * RF-09 / RN-06: estado que resulta de aplicar una acción.
  * Solo se pausa una activa, solo se reanuda una pausada, y cancelar es definitivo.
  */
 export function applyStatusAction(
-  _current: SubscriptionStatus,
-  _action: StatusAction,
+  current: SubscriptionStatus,
+  action: StatusAction,
 ): StatusTransitionResult {
-  throw new Error("Not implemented");
+  const status = TRANSITIONS[current][action];
+  return status ? { ok: true, status } : { ok: false, error: "INVALID_TRANSITION" };
 }

@@ -22,4 +22,6 @@ export interface Subscription {
   status: SubscriptionStatus;
   /** RF-09: instante del último cambio de estado; al crearla, el de la creación. */
   statusChangedAt: Date;
+  /** RF-10: categoría propia del mismo usuario, o null si no tiene. */
+  categoryId: string | null;
 }

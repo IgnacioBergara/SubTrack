@@ -15,8 +15,25 @@ model User {
   createdAt     DateTime       @default(now()) @map("created_at")
   sessions      Session[]
   subscriptions Subscription[]
+  categories    Category[]
 
   @@map("users")
+}
+
+/// RF-10: categoría propia de un usuario.
+model Category {
+  id            String         @id @default(cuid())
+  userId        String         @map("user_id")
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String
+  /// categoryNameKey(name): minúsculas y espacios normalizados.
+  nameKey       String         @map("name_key")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  subscriptions Subscription[]
+
+  /// Un usuario no puede tener dos categorías con el mismo nombre (sin distinguir mayúsculas).
+  @@unique([userId, nameKey])
+  @@map("categories")
 }
 
 /// RF-05: sesión de login. Se guarda el hash SHA-256 del token, nunca el token.
@@ -64,7 +81,12 @@ model Subscription {
   /// RF-09: instante del último cambio de estado (o de la creación).
   statusChangedAt DateTime           @default(now()) @map("status_changed_at")
   createdAt       DateTime           @default(now()) @map("created_at")
+  /// RF-10: opcional. NoAction impide borrar una categoría en uso, pero deja que el borrado
+  /// de un usuario arrastre en el mismo paso sus suscripciones y sus categorías.
+  categoryId      String?            @map("category_id")
+  category        Category?          @relation(fields: [categoryId], references: [id], onDelete: NoAction)
 
   @@index([userId])
+  @@index([categoryId])
   @@map("subscriptions")
 }

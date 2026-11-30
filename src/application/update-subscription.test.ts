@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { NewSubscription } from "./ports/subscription-repository";
+import { CategoryNotFoundError, type NewSubscription } from "./ports/subscription-repository";
 import { FixedClock } from "./testing/fixed-clock";
+import { InMemoryCategoryRepository } from "./testing/in-memory-category-repository";
 import { InMemorySubscriptionRepository } from "./testing/in-memory-subscription-repository";
 import { makeUpdateSubscription } from "./update-subscription";
 
@@ -17,20 +18,105 @@ const netflix: NewSubscription = {
   startDate: "2026-01-15",
   status: "active",
   statusChangedAt: new Date("2026-01-15T10:30:00.000Z"),
+  categoryId: null,
 };
 
 describe("updateSubscription (RF-08)", () => {
   let subscriptions: InMemorySubscriptionRepository;
+  let categories: InMemoryCategoryRepository;
   let updateSubscription: ReturnType<typeof makeUpdateSubscription>;
   let netflixId: string;
 
   beforeEach(async () => {
     subscriptions = new InMemorySubscriptionRepository();
+    categories = new InMemoryCategoryRepository();
     updateSubscription = makeUpdateSubscription({
       subscriptions,
+      categories,
       clock: new FixedClock("2026-11-30T12:00:00.000Z"),
     });
     netflixId = (await subscriptions.create(netflix)).id;
+  });
+
+  describe("category (RF-10)", () => {
+    let streamingId: string;
+
+    beforeEach(async () => {
+      streamingId = (await categories.create({ userId: ANA, name: "Streaming", nameKey: "s" })).id;
+    });
+
+    it("assigns one of the user's categories", async () => {
+      const result = await updateSubscription({
+        userId: ANA,
+        id: netflixId,
+        changes: { categoryId: streamingId },
+      });
+
+      expect(result.ok && result.subscription.categoryId).toBe(streamingId);
+      expect(await subscriptions.findOwned(ANA, netflixId)).toMatchObject({
+        categoryId: streamingId,
+      });
+    });
+
+    it("removes the category with null", async () => {
+      await subscriptions.updateOwned(ANA, netflixId, { ...netflix, categoryId: streamingId });
+
+      await updateSubscription({ userId: ANA, id: netflixId, changes: { categoryId: null } });
+
+      expect(await subscriptions.findOwned(ANA, netflixId)).toMatchObject({ categoryId: null });
+    });
+
+    it("keeps the category when the change does not mention it", async () => {
+      await subscriptions.updateOwned(ANA, netflixId, { ...netflix, categoryId: streamingId });
+
+      await updateSubscription({ userId: ANA, id: netflixId, changes: { name: "Renamed" } });
+
+      expect(await subscriptions.findOwned(ANA, netflixId)).toMatchObject({
+        name: "Renamed",
+        categoryId: streamingId,
+      });
+    });
+
+    it("rejects another user's category and leaves the subscription unchanged (RN-08)", async () => {
+      const beaCategory = await categories.create({ userId: BEA, name: "Gym", nameKey: "gym" });
+
+      const result = await updateSubscription({
+        userId: ANA,
+        id: netflixId,
+        changes: { categoryId: beaCategory.id, name: "" },
+      });
+
+      expect(result).toEqual({
+        ok: false,
+        error: "VALIDATION_FAILED",
+        errors: ["NAME_REQUIRED", "CATEGORY_NOT_FOUND"],
+      });
+      expect(subscriptions.all()).toEqual([{ id: netflixId, ...netflix }]);
+    });
+
+    it("answers CATEGORY_NOT_FOUND when the category is deleted before the write", async () => {
+      subscriptions.updateOwned = async () => {
+        throw new CategoryNotFoundError(streamingId);
+      };
+
+      expect(
+        await updateSubscription({
+          userId: ANA,
+          id: netflixId,
+          changes: { categoryId: streamingId },
+        }),
+      ).toEqual({ ok: false, error: "VALIDATION_FAILED", errors: ["CATEGORY_NOT_FOUND"] });
+    });
+
+    it("lets any other storage error propagate", async () => {
+      subscriptions.updateOwned = async () => {
+        throw new Error("database unavailable");
+      };
+
+      await expect(
+        updateSubscription({ userId: ANA, id: netflixId, changes: { name: "Renamed" } }),
+      ).rejects.toThrow("database unavailable");
+    });
   });
 
   describe("owner", () => {
@@ -52,6 +138,7 @@ describe("updateSubscription (RF-08)", () => {
           startDate: "2026-01-15",
           status: "active",
           statusChangedAt: "2026-01-15T10:30:00.000Z",
+          categoryId: null,
           nextRenewal: "2027-01-15",
           monthlyCostCents: 2_000,
         },

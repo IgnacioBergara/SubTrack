@@ -9,6 +9,8 @@ export interface ListSubscriptionsInput {
   userId: string;
   /** Filtro opcional tal como llega del query string. */
   status?: string;
+  /** RF-07: filtro opcional por categoría. */
+  categoryId?: string;
 }
 
 export type ListSubscriptionsResult =
@@ -25,14 +27,15 @@ export function makeListSubscriptions({ subscriptions, clock }: ListSubscription
   return async function listSubscriptions({
     userId,
     status,
+    categoryId,
   }: ListSubscriptionsInput): Promise<ListSubscriptionsResult> {
     if (status !== undefined && !isSubscriptionStatus(status)) {
       return { ok: false, error: "STATUS_INVALID" };
     }
 
     const today = toIsoDate(clock.now());
-    const views = (await subscriptions.findByUser(userId, { status })).map((subscription) =>
-      toSubscriptionView(subscription, today),
+    const views = (await subscriptions.findByUser(userId, { status, categoryId })).map(
+      (subscription) => toSubscriptionView(subscription, today),
     );
 
     // La próxima renovación depende de "hoy", así que el orden se calcula acá y no en la base.

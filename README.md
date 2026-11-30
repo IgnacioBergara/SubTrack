@@ -9,7 +9,7 @@ SaaS para registrar suscripciones (streaming, software, hosting, gimnasio), ver 
 | v0.1    | Dominio puro: próxima renovación, costo mensual, validación | ✅ Publicada |
 | v0.2    | Cuentas: registro, login y sesión                           | ✅ Publicada |
 | v0.3    | CRUD de suscripciones                                       | ✅ Publicada |
-| v0.4    | Categorías y panel de gastos                                | Pendiente    |
+| v0.4    | Categorías y panel de gastos                                | ✅ Publicada |
 | v0.5    | Planes Free/Pro y pagos con Stripe (modo test)              | Pendiente    |
 | v0.6    | Avisos de renovación                                        | Pendiente    |
 | v1.0    | Exportar CSV y eliminar cuenta                              | Pendiente    |
@@ -30,11 +30,13 @@ app  →  infrastructure  →  application  →  domain
 src/
 ├── domain/          Reglas de negocio como funciones puras. Sin framework, base de datos ni red.
 │   ├── next-renewal.ts             Próxima renovación (RN-02, RN-03)
-│   ├── monthly-cost.ts             Costo mensual equivalente (RN-04)
+│   ├── monthly-cost.ts             Costo mensual (RN-04) y anual (RF-11) equivalentes
 │   ├── subscription-validation.ts  Validación de suscripciones (RN-05)
 │   ├── subscription-status.ts      Transiciones de estado (RF-09, RN-06)
+│   ├── category.ts                 Nombre de categoría y su clave de comparación (RF-10)
+│   ├── expense-summary.ts          Totales por moneda y desglose por categoría (RF-11)
 │   └── registration-validation.ts  Email y contraseña al registrarse (RF-04)
-├── application/     Casos de uso (cuentas y CRUD de suscripciones) y los ports que necesitan.
+├── application/     Casos de uso (cuentas, suscripciones, categorías y panel) y sus ports.
 │   ├── ports/                      Interfaces: repositorios, hasher, tokens, reloj
 │   └── testing/                    Dobles en memoria para los tests unitarios
 ├── infrastructure/  Adaptadores: Prisma, bcrypt, node:crypto, reloj del sistema.
@@ -48,20 +50,26 @@ src/
 
 ### API
 
-| Endpoint                             | Respuestas                                                  |
-| ------------------------------------ | ----------------------------------------------------------- |
-| `POST /api/auth/register`            | 201 `{ user }` · 400 `{ errors }` · 409 `EMAIL_TAKEN`       |
-| `POST /api/auth/login`               | 200 `{ expiresAt }` + cookie de sesión · 400 · 401 genérico |
-| `POST /api/auth/logout`              | 204 y cookie borrada, haya o no una sesión abierta          |
-| `POST /api/subscriptions`            | 201 `{ subscription }` · 400 `{ errors }` · 401             |
-| `GET /api/subscriptions?status=`     | 200 `{ subscriptions }` por próxima renovación · 400 · 401  |
-| `PATCH /api/subscriptions/:id`       | 200 `{ subscription }` · 400 · 401 · 404                    |
-| `DELETE /api/subscriptions/:id`      | 204 · 401 · 404                                             |
-| `POST /api/subscriptions/:id/status` | 200 `{ subscription }` · 400 · 401 · 404 · 409              |
+| Endpoint                                     | Respuestas                                                  |
+| -------------------------------------------- | ----------------------------------------------------------- |
+| `POST /api/auth/register`                    | 201 `{ user }` · 400 `{ errors }` · 409 `EMAIL_TAKEN`       |
+| `POST /api/auth/login`                       | 200 `{ expiresAt }` + cookie de sesión · 400 · 401 genérico |
+| `POST /api/auth/logout`                      | 204 y cookie borrada, haya o no una sesión abierta          |
+| `POST /api/subscriptions`                    | 201 `{ subscription }` · 400 `{ errors }` · 401             |
+| `GET /api/subscriptions?status=&categoryId=` | 200 `{ subscriptions }` por próxima renovación · 400 · 401  |
+| `PATCH /api/subscriptions/:id`               | 200 `{ subscription }` · 400 · 401 · 404                    |
+| `DELETE /api/subscriptions/:id`              | 204 · 401 · 404                                             |
+| `POST /api/subscriptions/:id/status`         | 200 `{ subscription }` · 400 · 401 · 404 · 409              |
+| `GET /api/categories`                        | 200 `{ categories }` por nombre · 401                       |
+| `POST /api/categories`                       | 201 `{ category }` · 400 · 401 · 409 `NAME_TAKEN`           |
+| `PATCH /api/categories/:id`                  | 200 `{ category }` · 400 · 401 · 404 · 409 `NAME_TAKEN`     |
+| `DELETE /api/categories/:id`                 | 204 · 401 · 404 · 409 `CATEGORY_IN_USE`                     |
+| `GET /api/dashboard`                         | 200 `{ currencies }` · 401                                  |
 
 - La sesión viaja en la cookie `subtrack_session` (`HttpOnly`, `Secure`, `SameSite=Lax`), y en la base se guarda solo el hash del token.
-- El usuario sale siempre de la sesión. Una suscripción ajena responde el mismo 404 que una inexistente ([ADR 0007](docs/adr/0007-aislamiento-por-usuario.md)).
-- Cada suscripción se devuelve con `nextRenewal` y `monthlyCostCents` calculados, nunca con su dueño.
+- El usuario sale siempre de la sesión. Una suscripción o categoría ajena responde el mismo 404 que una inexistente ([ADR 0007](docs/adr/0007-aislamiento-por-usuario.md)).
+- Cada suscripción se devuelve con `nextRenewal`, `monthlyCostCents` y `categoryId`, nunca con su dueño. Asignarle una categoría ajena o inexistente responde 400 `CATEGORY_NOT_FOUND`.
+- El panel devuelve un bloque por moneda, sin convertir importes, con el total mensual, el anual y el desglose por categoría de las suscripciones activas ([ADR 0008](docs/adr/0008-totales-del-panel-de-gastos.md)).
 
 ### Estados de una suscripción
 
@@ -82,6 +90,7 @@ Una acción que no figura responde 409 `INVALID_TRANSITION`. Una suscripción pa
 5. [Capas, ports y composition root](docs/adr/0005-capas-ports-y-composition-root.md)
 6. [Sesiones en la base de datos con cookie HttpOnly](docs/adr/0006-sesiones-en-base-de-datos.md)
 7. [Aislamiento por usuario](docs/adr/0007-aislamiento-por-usuario.md)
+8. [Totales del panel de gastos](docs/adr/0008-totales-del-panel-de-gastos.md)
 
 ## Cómo correrlo
 
@@ -113,8 +122,8 @@ Los tests de integración aplican las migraciones al schema `test` antes de corr
 
 | Tipo        | Cantidad | Qué cubren                                                                          |
 | ----------- | -------- | ----------------------------------------------------------------------------------- |
-| Unitarios   | 189      | Dominio (100 % líneas y ramas), casos de uso y adaptadores sin base                 |
-| Integración | 114      | Repositorios de Prisma, endpoints, autorización por endpoint y rendimiento (RNF-06) |
+| Unitarios   | 272      | Dominio (100 % líneas y ramas), casos de uso y adaptadores sin base                 |
+| Integración | 168      | Repositorios de Prisma, endpoints, autorización por endpoint y rendimiento (RNF-06) |
 | E2E         | 0        | —                                                                                   |
 
 ## Flujo de trabajo

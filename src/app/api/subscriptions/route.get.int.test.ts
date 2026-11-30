@@ -96,6 +96,7 @@ describe("GET /api/subscriptions", () => {
             startDate: "2099-03-01",
             status: "active",
             statusChangedAt: expect.any(String),
+            categoryId: null,
             nextRenewal: "2099-03-01",
             monthlyCostCents: 1_099,
           },
@@ -120,6 +121,26 @@ describe("GET /api/subscriptions", () => {
       await seed(anaId, "January A", "2099-01-15");
 
       expect(await namesIn(await list())).toEqual(["January A", "January B", "February", "March"]);
+    });
+  });
+
+  describe("category filter (RF-07, RF-10)", () => {
+    it("returns only the user's subscriptions in the requested category", async () => {
+      const video = await prisma.category.create({
+        data: { userId: anaId, name: "Video", nameKey: "video" },
+      });
+      await seed(anaId, "Netflix", "2099-01-01");
+      await seed(anaId, "Spotify", "2099-02-01");
+      await prisma.subscription.updateMany({
+        where: { name: "Netflix" },
+        data: { categoryId: video.id },
+      });
+
+      const response = await list(`?categoryId=${video.id}`);
+
+      expect(await response.json()).toMatchObject({
+        subscriptions: [{ name: "Netflix", categoryId: video.id }],
+      });
     });
   });
 

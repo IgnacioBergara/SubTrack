@@ -1,6 +1,7 @@
 import type { SubscriptionEdit } from "@/application/update-subscription";
 import { deleteSubscription, updateSubscription } from "@/infrastructure/container";
 import { authenticate, unauthenticated } from "../../authenticate";
+import { isCategoryReference } from "../category-reference";
 
 /** Contexto que Next pasa a los handlers de una ruta dinámica. */
 interface RouteContext {
@@ -46,7 +47,8 @@ export async function DELETE(request: Request, { params }: RouteContext): Promis
 const TEXT_FIELDS = ["name", "cycle", "startDate", "currency"] as const;
 
 /**
- * RNF-04: cada campo es opcional, pero si viene tiene que tener el tipo correcto (null no vale).
+ * RNF-04: cada campo es opcional, pero si viene tiene que tener el tipo correcto. null no vale,
+ * salvo en categoryId, donde significa "sin categoría".
  * Solo se copian los campos editables: status, userId o cualquier otro se descartan.
  */
 async function readEditBody(request: Request): Promise<SubscriptionEdit | null> {
@@ -66,6 +68,11 @@ async function readEditBody(request: Request): Promise<SubscriptionEdit | null> 
   if ("amountCents" in fields) {
     if (typeof fields.amountCents !== "number") return null;
     changes.amountCents = fields.amountCents;
+  }
+
+  if ("categoryId" in fields) {
+    if (!isCategoryReference(fields.categoryId)) return null;
+    changes.categoryId = fields.categoryId;
   }
 
   return changes;

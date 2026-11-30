@@ -1,9 +1,10 @@
 import { Prisma, type PrismaClient, type Subscription as SubscriptionRow } from "@prisma/client";
-import type {
-  NewSubscription,
-  SubscriptionChanges,
-  SubscriptionFilter,
-  SubscriptionRepository,
+import {
+  CategoryNotFoundError,
+  type NewSubscription,
+  type SubscriptionChanges,
+  type SubscriptionFilter,
+  type SubscriptionRepository,
 } from "@/application/ports/subscription-repository";
 import { toIsoDate } from "@/domain/calendar-date";
 import type { Subscription, SubscriptionStatus } from "@/domain/subscription";
@@ -13,16 +14,26 @@ export class PrismaSubscriptionRepository implements SubscriptionRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async create({ startDate, ...data }: NewSubscription): Promise<Subscription> {
-    const row = await this.prisma.subscription.create({
-      data: { ...data, startDate: fromIsoDate(startDate) },
-    });
-    return toDomain(row);
+    try {
+      const row = await this.prisma.subscription.create({
+        data: { ...data, startDate: fromIsoDate(startDate) },
+      });
+      return toDomain(row);
+    } catch (error) {
+      // La única clave foránea que el usuario elige es la categoría.
+      if (isForeignKeyViolation(error)) throw new CategoryNotFoundError(String(data.categoryId));
+      throw error;
+    }
   }
 
   async findByUser(userId: string, filter: SubscriptionFilter = {}): Promise<Subscription[]> {
-    // El índice por user_id hace que la consulta no recorra las suscripciones de otros.
+    // Los índices por user_id y category_id evitan recorrer las suscripciones de otros.
     const rows = await this.prisma.subscription.findMany({
-      where: { userId, ...(filter.status ? { status: filter.status } : {}) },
+      where: {
+        userId,
+        ...(filter.status ? { status: filter.status } : {}),
+        ...(filter.categoryId ? { categoryId: filter.categoryId } : {}),
+      },
     });
     return rows.map(toDomain);
   }
@@ -46,6 +57,7 @@ export class PrismaSubscriptionRepository implements SubscriptionRepository {
       return toDomain(row);
     } catch (error) {
       if (isRecordNotFound(error)) return null;
+      if (isForeignKeyViolation(error)) throw new CategoryNotFoundError(String(changes.categoryId));
       throw error;
     }
   }
@@ -89,6 +101,15 @@ function isRecordNotFound(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === RECORD_NOT_FOUND;
 }
 
+/** Código de Prisma cuando una clave foránea apunta a un registro que no existe. */
+const FOREIGN_KEY_VIOLATION = "P2003";
+
+function isForeignKeyViolation(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError && error.code === FOREIGN_KEY_VIOLATION
+  );
+}
+
 function toDomain(row: SubscriptionRow): Subscription {
   return {
     id: row.id,
@@ -100,5 +121,6 @@ function toDomain(row: SubscriptionRow): Subscription {
     startDate: toIsoDate(row.startDate),
     status: row.status,
     statusChangedAt: row.statusChangedAt,
+    categoryId: row.categoryId,
   };
 }

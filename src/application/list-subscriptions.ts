@@ -42,7 +42,8 @@ export function makeListSubscriptions({ subscriptions, clock }: ListSubscription
 }
 
 function byNextRenewalThenName(a: SubscriptionView, b: SubscriptionView): number {
-  return compareText(a.nextRenewal, b.nextRenewal) || a.name.localeCompare(b.name);
+  // Pendiente (RN-06): ubicar las suscripciones sin renovación.
+  return compareText(a.nextRenewal ?? "", b.nextRenewal ?? "") || a.name.localeCompare(b.name);
 }
 
 /** Comparación por código de carácter, que es el orden cronológico de las fechas ISO. */

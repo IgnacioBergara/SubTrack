@@ -12,9 +12,9 @@ export interface SubscriptionView {
   cycle: BillingCycle;
   startDate: string;
   status: SubscriptionStatus;
-  /** RN-02 / RN-03, calculada con el "hoy" del Clock. */
-  nextRenewal: string;
-  /** RN-04. */
+  /** RN-02 / RN-03, calculada con el "hoy" del Clock. null si no está activa (RN-06). */
+  nextRenewal: string | null;
+  /** RN-04. 0 si no está activa (RN-06). */
   monthlyCostCents: number;
 }
 

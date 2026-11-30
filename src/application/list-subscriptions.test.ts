@@ -89,6 +89,15 @@ describe("listSubscriptions (RF-07)", () => {
 
       expect(await namesFor({ userId: ANA })).toEqual(["Disney+", "Netflix", "Spotify"]);
     });
+
+    it("puts subscriptions without a next renewal last, by name (RN-06)", async () => {
+      await subscriptions.create(subscription({ name: "Paused", status: "paused" }));
+      await subscriptions.create(subscription({ name: "Yearly", cycle: "yearly" })); // 2027-01-15
+      await subscriptions.create(subscription({ name: "Cancelled", status: "cancelled" }));
+      await subscriptions.create(subscription({ name: "Monthly" })); // 2026-12-15
+
+      expect(await namesFor({ userId: ANA })).toEqual(["Monthly", "Yearly", "Cancelled", "Paused"]);
+    });
   });
 
   describe("status filter", () => {

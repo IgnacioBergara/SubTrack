@@ -69,6 +69,7 @@ describe("POST /api/subscriptions", () => {
           cycle: "yearly",
           startDate: "2099-03-01",
           status: "active",
+          statusChangedAt: expect.any(String),
           nextRenewal: "2099-03-01",
           monthlyCostCents: 1_000,
         },

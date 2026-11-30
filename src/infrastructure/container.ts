@@ -1,3 +1,4 @@
+import { makeChangeSubscriptionStatus } from "@/application/change-subscription-status";
 import { makeCreateSubscription } from "@/application/create-subscription";
 import { makeDeleteSubscription } from "@/application/delete-subscription";
 import { makeGetSessionUser } from "@/application/get-session-user";
@@ -33,3 +34,4 @@ export const createSubscription = makeCreateSubscription({ subscriptions, clock 
 export const listSubscriptions = makeListSubscriptions({ subscriptions, clock });
 export const updateSubscription = makeUpdateSubscription({ subscriptions, clock });
 export const deleteSubscription = makeDeleteSubscription({ subscriptions });
+export const changeSubscriptionStatus = makeChangeSubscriptionStatus({ subscriptions, clock });

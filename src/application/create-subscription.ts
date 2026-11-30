@@ -37,12 +37,15 @@ export function makeCreateSubscription({ subscriptions, clock }: CreateSubscript
     const validation = validateSubscription(data);
     if (!validation.ok) return validation;
 
+    // Un único instante: el estado "activa" empieza en el mismo momento que define "hoy".
+    const now = clock.now();
     const subscription = await subscriptions.create({
       userId,
       ...validation.value,
       status: "active",
+      statusChangedAt: now,
     });
 
-    return { ok: true, subscription: toSubscriptionView(subscription, toIsoDate(clock.now())) };
+    return { ok: true, subscription: toSubscriptionView(subscription, toIsoDate(now)) };
   };
 }

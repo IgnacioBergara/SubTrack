@@ -1,4 +1,4 @@
-import type { Subscription } from "@/domain/subscription";
+import type { Subscription, SubscriptionStatus } from "@/domain/subscription";
 import type {
   NewSubscription,
   SubscriptionChanges,
@@ -37,6 +37,19 @@ export class InMemorySubscriptionRepository implements SubscriptionRepository {
     const current = await this.findOwned(userId, id);
     if (!current) return null;
     const updated = { ...current, ...changes };
+    this.subscriptions.set(id, updated);
+    return { ...updated };
+  }
+
+  async updateStatusOwned(
+    userId: string,
+    id: string,
+    status: SubscriptionStatus,
+    changedAt: Date,
+  ): Promise<Subscription | null> {
+    const current = await this.findOwned(userId, id);
+    if (!current) return null;
+    const updated = { ...current, status, statusChangedAt: changedAt };
     this.subscriptions.set(id, updated);
     return { ...updated };
   }

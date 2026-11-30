@@ -16,6 +16,7 @@ function subscription(overrides: Partial<NewSubscription>): NewSubscription {
     cycle: "monthly",
     startDate: "2026-01-15",
     status: "active",
+    statusChangedAt: new Date("2026-01-15T10:30:00.000Z"),
     ...overrides,
   };
 }
@@ -62,6 +63,7 @@ describe("listSubscriptions (RF-07)", () => {
           cycle: "yearly",
           startDate: "2026-01-15",
           status: "active",
+          statusChangedAt: "2026-01-15T10:30:00.000Z",
           nextRenewal: "2027-01-15",
           monthlyCostCents: 1_000,
         },
@@ -88,6 +90,15 @@ describe("listSubscriptions (RF-07)", () => {
       await subscriptions.create(subscription({ name: "Netflix" }));
 
       expect(await namesFor({ userId: ANA })).toEqual(["Disney+", "Netflix", "Spotify"]);
+    });
+
+    it("puts subscriptions without a next renewal last, by name (RN-06)", async () => {
+      await subscriptions.create(subscription({ name: "Paused", status: "paused" }));
+      await subscriptions.create(subscription({ name: "Yearly", cycle: "yearly" })); // 2027-01-15
+      await subscriptions.create(subscription({ name: "Cancelled", status: "cancelled" }));
+      await subscriptions.create(subscription({ name: "Monthly" })); // 2026-12-15
+
+      expect(await namesFor({ userId: ANA })).toEqual(["Monthly", "Yearly", "Cancelled", "Paused"]);
     });
   });
 

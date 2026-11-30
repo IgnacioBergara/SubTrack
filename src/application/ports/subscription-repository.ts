@@ -30,6 +30,13 @@ export interface SubscriptionRepository {
     id: string,
     changes: SubscriptionChanges,
   ): Promise<Subscription | null>;
+  /** RF-09: cambia estado y fecha del cambio. null si no existe o es de otro usuario. */
+  updateStatusOwned(
+    userId: string,
+    id: string,
+    status: SubscriptionStatus,
+    changedAt: Date,
+  ): Promise<Subscription | null>;
   /** false si no existe o es de otro usuario; en ese caso no borra nada. */
   deleteOwned(userId: string, id: string): Promise<boolean>;
 }

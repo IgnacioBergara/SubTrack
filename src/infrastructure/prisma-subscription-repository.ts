@@ -6,7 +6,7 @@ import type {
   SubscriptionRepository,
 } from "@/application/ports/subscription-repository";
 import { toIsoDate } from "@/domain/calendar-date";
-import type { Subscription } from "@/domain/subscription";
+import type { Subscription, SubscriptionStatus } from "@/domain/subscription";
 
 /** SubscriptionRepository sobre Postgres con Prisma. */
 export class PrismaSubscriptionRepository implements SubscriptionRepository {
@@ -54,6 +54,24 @@ export class PrismaSubscriptionRepository implements SubscriptionRepository {
     const { count } = await this.prisma.subscription.deleteMany({ where: { id, userId } });
     return count > 0;
   }
+
+  async updateStatusOwned(
+    userId: string,
+    id: string,
+    status: SubscriptionStatus,
+    changedAt: Date,
+  ): Promise<Subscription | null> {
+    try {
+      const row = await this.prisma.subscription.update({
+        where: { id, userId },
+        data: { status, statusChangedAt: changedAt },
+      });
+      return toDomain(row);
+    } catch (error) {
+      if (isRecordNotFound(error)) return null;
+      throw error;
+    }
+  }
 }
 
 /**
@@ -81,5 +99,6 @@ function toDomain(row: SubscriptionRow): Subscription {
     cycle: row.cycle,
     startDate: toIsoDate(row.startDate),
     status: row.status,
+    statusChangedAt: row.statusChangedAt,
   };
 }

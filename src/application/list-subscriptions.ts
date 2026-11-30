@@ -41,8 +41,14 @@ export function makeListSubscriptions({ subscriptions, clock }: ListSubscription
   };
 }
 
+/** Más allá de cualquier fecha ISO: las que no se renuevan (RN-06) quedan al final. */
+const NO_RENEWAL = "9999-99-99";
+
 function byNextRenewalThenName(a: SubscriptionView, b: SubscriptionView): number {
-  return compareText(a.nextRenewal, b.nextRenewal) || a.name.localeCompare(b.name);
+  return (
+    compareText(a.nextRenewal ?? NO_RENEWAL, b.nextRenewal ?? NO_RENEWAL) ||
+    a.name.localeCompare(b.name)
+  );
 }
 
 /** Comparación por código de carácter, que es el orden cronológico de las fechas ISO. */

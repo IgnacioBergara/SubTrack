@@ -38,13 +38,14 @@ describe("createSubscription", () => {
           cycle: "monthly",
           startDate: "2026-01-15",
           status: "active",
+          statusChangedAt: "2026-11-28T12:00:00.000Z",
           nextRenewal: "2026-12-15",
           monthlyCostCents: 1_099,
         },
       });
     });
 
-    it("stores it linked to the authenticated user as active", async () => {
+    it("stores it linked to the authenticated user as active since the creation instant", async () => {
       await createSubscription(netflix);
 
       expect(subscriptions.all()).toEqual([
@@ -57,6 +58,7 @@ describe("createSubscription", () => {
           cycle: "monthly",
           startDate: "2026-01-15",
           status: "active",
+          statusChangedAt: new Date("2026-11-28T12:00:00.000Z"),
         },
       ]);
     });

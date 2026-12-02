@@ -18,8 +18,10 @@ export function makeStartCheckout({ users, payments }: StartCheckoutDeps) {
   return async function startCheckout({
     userId,
   }: StartCheckoutInput): Promise<StartCheckoutResult> {
-    // Pendiente (RF-13)
-    void [users, payments, userId];
-    throw new Error("Not implemented");
+    // Un Pro no tiene nada que comprar: no se abre un segundo pago.
+    if ((await users.findPlan(userId)) === "pro") return { ok: false, error: "ALREADY_PRO" };
+
+    const { url } = await payments.createCheckout({ userId });
+    return { ok: true, url };
   };
 }

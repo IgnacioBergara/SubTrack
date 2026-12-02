@@ -7,6 +7,7 @@ import { POST } from "./route";
 const tokens = new CryptoSessionTokens();
 const CREATED_AT = new Date("2026-01-15T10:30:00.000Z");
 
+let anaId: string;
 let anaCookie: string;
 let beaCookie: string;
 let netflixId: string;
@@ -48,6 +49,7 @@ beforeEach(async () => {
   await prisma.user.deleteMany();
   const ana = await prisma.user.create({ data: { email: "ana@example.com", passwordHash: "h" } });
   const bea = await prisma.user.create({ data: { email: "bea@example.com", passwordHash: "h" } });
+  anaId = ana.id;
   anaCookie = await openSession(ana.id);
   beaCookie = await openSession(bea.id);
 
@@ -167,5 +169,42 @@ describe("POST /api/subscriptions/:id/status", () => {
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({ errors: ["UNAUTHENTICATED"] });
     expect(await stored()).toMatchObject({ status: "active" });
+  });
+});
+
+describe("POST /api/subscriptions/:id/status on the Free plan (RF-12)", () => {
+  async function seedActive(count: number) {
+    await prisma.subscription.createMany({
+      data: Array.from({ length: count }, (_, i) => ({
+        userId: anaId,
+        name: `Seeded ${i + 1}`,
+        amountCents: 1_000,
+        currency: "USD",
+        cycle: "monthly" as const,
+        startDate: new Date("2099-03-01T00:00:00.000Z"),
+      })),
+    });
+  }
+
+  it("responds 403 with an upgrade message when resuming would exceed 5 active (RN-07)", async () => {
+    await setStatus("paused");
+    await seedActive(5);
+
+    const response = await changeStatus(netflixId, { action: "resume" });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      errors: ["FREE_PLAN_LIMIT_REACHED"],
+      upgrade: { plan: "pro", message: expect.stringMatching(/5 suscripciones activas.*Pro/s) },
+    });
+    expect(await stored()).toMatchObject({ status: "paused" });
+  });
+
+  it("still pauses with more than 5 active (RN-10)", async () => {
+    await seedActive(6);
+
+    const response = await changeStatus(netflixId, { action: "pause" });
+
+    expect(response.status).toBe(200);
   });
 });

@@ -1,5 +1,6 @@
 import { changeSubscriptionStatus } from "@/infrastructure/container";
 import { authenticate, unauthenticated } from "../../../authenticate";
+import { planLimitResponse } from "../../../plan-limit-response";
 
 /** Contexto que Next pasa a los handlers de una ruta dinámica. */
 interface RouteContext {
@@ -12,13 +13,12 @@ const ERROR_STATUS = {
   NOT_FOUND: 404,
   // La acción es válida, pero choca con el estado actual de la suscripción.
   INVALID_TRANSITION: 409,
-  // Pendiente (RF-12)
-  FREE_PLAN_LIMIT_REACHED: 400,
 } as const;
 
 /**
  * POST /api/subscriptions/:id/status { action: "pause" | "resume" | "cancel" } (RF-09)
  * 200 { subscription } · 400 { errors: ["INVALID_BODY" | "ACTION_INVALID"] } · 401
+ * · 403 { errors: ["FREE_PLAN_LIMIT_REACHED"], upgrade } al reanudar sobre el límite (RF-12)
  * · 404 { errors: ["NOT_FOUND"] } si no existe o es ajena · 409 { errors: ["INVALID_TRANSITION"] }
  */
 export async function POST(request: Request, { params }: RouteContext): Promise<Response> {
@@ -32,6 +32,7 @@ export async function POST(request: Request, { params }: RouteContext): Promise<
   const result = await changeSubscriptionStatus({ userId, id, action });
 
   if (!result.ok) {
+    if (result.error === "FREE_PLAN_LIMIT_REACHED") return planLimitResponse(result.error);
     return Response.json({ errors: [result.error] }, { status: ERROR_STATUS[result.error] });
   }
   return Response.json({ subscription: result.subscription });

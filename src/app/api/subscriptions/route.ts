@@ -1,5 +1,6 @@
 import { createSubscription, listSubscriptions } from "@/infrastructure/container";
 import { authenticate, unauthenticated } from "../authenticate";
+import { planLimitResponse } from "../plan-limit-response";
 import { isCategoryReference } from "./category-reference";
 
 /**
@@ -26,6 +27,7 @@ export async function GET(request: Request): Promise<Response> {
 /**
  * POST /api/subscriptions (RF-06)
  * 201 { subscription } · 400 { errors } · 401 { errors: ["UNAUTHENTICATED"] }
+ * · 403 { errors: ["FREE_PLAN_LIMIT_REACHED"], upgrade } (RF-12)
  */
 export async function POST(request: Request): Promise<Response> {
   const userId = await authenticate(request);
@@ -36,9 +38,8 @@ export async function POST(request: Request): Promise<Response> {
 
   const result = await createSubscription({ ...body, userId });
   if (!result.ok) {
-    // Pendiente (RF-12)
-    const errors = "errors" in result ? result.errors : [result.error];
-    return Response.json({ errors }, { status: 400 });
+    if ("error" in result) return planLimitResponse(result.error);
+    return Response.json({ errors: result.errors }, { status: 400 });
   }
 
   return Response.json({ subscription: result.subscription }, { status: 201 });

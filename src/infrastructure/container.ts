@@ -12,6 +12,10 @@ import { makeLogout } from "@/application/logout";
 import { makeRegisterUser } from "@/application/register-user";
 import { makeRenameCategory } from "@/application/rename-category";
 import { makeUpdateSubscription } from "@/application/update-subscription";
+import Stripe from "stripe";
+import { makeHandleBillingWebhook } from "@/application/handle-billing-webhook";
+import type { PaymentGateway } from "@/application/ports/payment-gateway";
+import { makeStartCheckout } from "@/application/start-checkout";
 import { BcryptPasswordHasher } from "./bcrypt-password-hasher";
 import { CryptoSessionTokens } from "./crypto-session-tokens";
 import { prisma } from "./prisma/client";
@@ -19,6 +23,7 @@ import { PrismaCategoryRepository } from "./prisma-category-repository";
 import { PrismaSessionRepository } from "./prisma-session-repository";
 import { PrismaSubscriptionRepository } from "./prisma-subscription-repository";
 import { PrismaUserRepository } from "./prisma-user-repository";
+import { StripePaymentGateway } from "./stripe-payment-gateway";
 import { SystemClock } from "./system-clock";
 
 /**
@@ -32,6 +37,37 @@ const tokens = new CryptoSessionTokens();
 const clock = new SystemClock();
 const subscriptions = new PrismaSubscriptionRepository(prisma);
 const categories = new PrismaCategoryRepository(prisma);
+
+/**
+ * Stripe se arma recién en el primer uso: así el build y las rutas que no cobran no
+ * necesitan las variables de Stripe, y si faltan, el error dice cuál.
+ */
+let stripeGateway: StripePaymentGateway | undefined;
+function stripePayments(): StripePaymentGateway {
+  stripeGateway ??= new StripePaymentGateway(
+    new Stripe(requiredEnv("STRIPE_SECRET_KEY"), {
+      // El fetch global se busca en cada pedido; los tests de integración lo reemplazan.
+      httpClient: Stripe.createFetchHttpClient((input, init) => fetch(input, init)),
+    }),
+    {
+      webhookSecret: requiredEnv("STRIPE_WEBHOOK_SECRET"),
+      priceId: requiredEnv("STRIPE_PRICE_ID"),
+      appUrl: requiredEnv("APP_URL"),
+    },
+  );
+  return stripeGateway;
+}
+const payments: PaymentGateway = {
+  createCheckout: (request) => stripePayments().createCheckout(request),
+  parseWebhook: (payload, signature) => stripePayments().parseWebhook(payload, signature),
+};
+
+/** RNF-04: los secretos vienen solo de variables de entorno. */
+function requiredEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing environment variable ${name}`);
+  return value;
+}
 
 export const registerUser = makeRegisterUser({ users, hasher });
 export const login = makeLogin({ users, hasher, sessions, tokens, clock });
@@ -61,3 +97,5 @@ export const listCategories = makeListCategories({ categories });
 export const renameCategory = makeRenameCategory({ categories });
 export const deleteCategory = makeDeleteCategory({ categories });
 export const getExpenseDashboard = makeGetExpenseDashboard({ subscriptions, categories });
+export const startCheckout = makeStartCheckout({ users, payments });
+export const handleBillingWebhook = makeHandleBillingWebhook({ payments, users });

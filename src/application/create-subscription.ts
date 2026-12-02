@@ -4,6 +4,7 @@ import {
   validateSubscription,
 } from "@/domain/subscription-validation";
 import { canUseCategory } from "./category-ownership";
+import { checkUserPlanLimit } from "./plan-guard";
 import type { CategoryRepository } from "./ports/category-repository";
 import type { Clock } from "./ports/clock";
 import {
@@ -52,8 +53,9 @@ export function makeCreateSubscription({
     categoryId = null,
     ...fields
   }: CreateSubscriptionInput): Promise<CreateSubscriptionResult> {
-    // Pendiente (RF-12)
-    void users;
+    // El límite va primero: con el cupo lleno no tiene sentido corregir el formulario.
+    const limit = await checkUserPlanLimit({ users, subscriptions }, userId, "activate");
+    if (!limit.ok) return { ok: false, error: "FREE_PLAN_LIMIT_REACHED" };
 
     // Todos los errores juntos: los de los campos y el de la categoría.
     const validation = validateSubscription(fields);

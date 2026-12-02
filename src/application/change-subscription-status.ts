@@ -1,5 +1,6 @@
 import { toIsoDate } from "@/domain/calendar-date";
 import { applyStatusAction, isStatusAction } from "@/domain/subscription-status";
+import { checkUserPlanLimit } from "./plan-guard";
 import type { Clock } from "./ports/clock";
 import type { SubscriptionRepository } from "./ports/subscription-repository";
 import type { UserRepository } from "./ports/user-repository";
@@ -38,9 +39,6 @@ export function makeChangeSubscriptionStatus({
     id,
     action,
   }: ChangeSubscriptionStatusInput): Promise<ChangeSubscriptionStatusResult> {
-    // Pendiente (RF-12)
-    void users;
-
     // Validar la acción no revela nada de la suscripción, así que puede ir primero.
     if (!isStatusAction(action)) return { ok: false, error: "ACTION_INVALID" };
 
@@ -50,6 +48,12 @@ export function makeChangeSubscriptionStatus({
 
     const transition = applyStatusAction(current.status, action);
     if (!transition.ok) return transition;
+
+    // Solo reanudar suma una activa; pausar y cancelar siempre se permiten (RN-10).
+    if (transition.status === "active") {
+      const limit = await checkUserPlanLimit({ users, subscriptions }, userId, "activate");
+      if (!limit.ok) return { ok: false, error: "FREE_PLAN_LIMIT_REACHED" };
+    }
 
     const now = clock.now();
     const updated = await subscriptions.updateStatusOwned(userId, id, transition.status, now);

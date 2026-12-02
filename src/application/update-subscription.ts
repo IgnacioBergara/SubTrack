@@ -4,6 +4,7 @@ import {
   validateSubscription,
 } from "@/domain/subscription-validation";
 import { canUseCategory } from "./category-ownership";
+import { checkUserPlanLimit } from "./plan-guard";
 import type { CategoryRepository } from "./ports/category-repository";
 import type { Clock } from "./ports/clock";
 import {
@@ -61,12 +62,13 @@ export function makeUpdateSubscription({
     id,
     changes,
   }: UpdateSubscriptionInput): Promise<UpdateSubscriptionResult> {
-    // Pendiente (RF-12)
-    void users;
-
     // Primero la propiedad: a quien no es dueño no se le valida nada, así no aprende nada.
     const current = await subscriptions.findOwned(userId, id);
     if (!current) return NOT_FOUND;
+
+    // RN-10: después de un downgrade con más de 5 activas, todo queda en solo lectura.
+    const limit = await checkUserPlanLimit({ users, subscriptions }, userId, "edit");
+    if (!limit.ok) return { ok: false, error: "FREE_PLAN_READ_ONLY" };
 
     // Se valida la suscripción tal como quedaría, no solo los campos que cambian.
     const validation = validateSubscription({

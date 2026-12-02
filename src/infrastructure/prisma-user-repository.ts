@@ -31,9 +31,12 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async findPlan(userId: string): Promise<Plan> {
-    // Pendiente (RF-12)
-    void userId;
-    throw new Error("Not implemented");
+    // El userId sale de una sesión válida: si el usuario no existe, es un error de verdad.
+    const { plan } = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { plan: true },
+    });
+    return plan;
   }
 }
 

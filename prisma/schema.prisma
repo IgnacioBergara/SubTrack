@@ -14,6 +14,8 @@ model User {
   passwordHash  String         @map("password_hash")
   /// RN-07: toda cuenta nueva empieza en Free.
   plan          Plan           @default(free)
+  /// RF-13: instante del último evento de pago aplicado; los anteriores se ignoran.
+  planChangedAt DateTime?      @map("plan_changed_at")
   createdAt     DateTime       @default(now()) @map("created_at")
   sessions      Session[]
   subscriptions Subscription[]

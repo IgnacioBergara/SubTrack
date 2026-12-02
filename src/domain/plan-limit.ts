@@ -25,7 +25,15 @@ export function checkPlanLimit(
   activeCount: number,
   action: PlanGuardedAction,
 ): PlanLimitResult {
-  // Pendiente (RF-12)
-  void [plan, activeCount, action];
-  throw new Error("Not implemented");
+  if (plan === "pro") return { ok: true };
+
+  // Activar suma una más: con 5 activas ya no hay lugar.
+  if (action === "activate" && activeCount >= FREE_PLAN_ACTIVE_LIMIT) {
+    return { ok: false, error: "FREE_PLAN_LIMIT_REACHED" };
+  }
+  // Editar no suma: solo se bloquea si un downgrade dejó más activas que el límite.
+  if (action === "edit" && activeCount > FREE_PLAN_ACTIVE_LIMIT) {
+    return { ok: false, error: "FREE_PLAN_READ_ONLY" };
+  }
+  return { ok: true };
 }

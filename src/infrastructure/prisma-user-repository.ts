@@ -2,6 +2,7 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import {
   EmailAlreadyTakenError,
   type NewUser,
+  type PlanChangeOutcome,
   type UserRepository,
 } from "@/application/ports/user-repository";
 import type { Plan } from "@/domain/plan-limit";
@@ -37,6 +38,16 @@ export class PrismaUserRepository implements UserRepository {
       select: { plan: true },
     });
     return plan;
+  }
+
+  async changePlanIfNewer(
+    userId: string,
+    plan: Plan,
+    occurredAt: Date,
+  ): Promise<PlanChangeOutcome> {
+    // Pendiente (RF-13)
+    void [userId, plan, occurredAt];
+    throw new Error("Not implemented");
   }
 }
 

@@ -70,6 +70,7 @@ describe("registerUser", () => {
         create: async ({ email }) => {
           throw new EmailAlreadyTakenError(email);
         },
+        findPlan: async () => "free",
       };
       const register = makeRegisterUser({ users: racingUsers, hasher });
 
@@ -84,6 +85,7 @@ describe("registerUser", () => {
         create: async () => {
           throw new Error("connection lost");
         },
+        findPlan: async () => "free",
       };
       const register = makeRegisterUser({ users: brokenUsers, hasher });
 

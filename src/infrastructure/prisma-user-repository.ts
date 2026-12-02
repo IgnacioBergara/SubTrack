@@ -4,6 +4,7 @@ import {
   type NewUser,
   type UserRepository,
 } from "@/application/ports/user-repository";
+import type { Plan } from "@/domain/plan-limit";
 import type { User } from "@/domain/user";
 
 /** Código de Prisma para violación de un índice único. */
@@ -27,6 +28,12 @@ export class PrismaUserRepository implements UserRepository {
       if (isUniqueViolation(error)) throw new EmailAlreadyTakenError(data.email);
       throw error;
     }
+  }
+
+  async findPlan(userId: string): Promise<Plan> {
+    // Pendiente (RF-12)
+    void userId;
+    throw new Error("Not implemented");
   }
 }
 

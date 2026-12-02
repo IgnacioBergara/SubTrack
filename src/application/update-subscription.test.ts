@@ -3,6 +3,7 @@ import { CategoryNotFoundError, type NewSubscription } from "./ports/subscriptio
 import { FixedClock } from "./testing/fixed-clock";
 import { InMemoryCategoryRepository } from "./testing/in-memory-category-repository";
 import { InMemorySubscriptionRepository } from "./testing/in-memory-subscription-repository";
+import { InMemoryUserRepository } from "./testing/in-memory-user-repository";
 import { makeUpdateSubscription } from "./update-subscription";
 
 const ANA = "user-ana";
@@ -24,18 +25,75 @@ const netflix: NewSubscription = {
 describe("updateSubscription (RF-08)", () => {
   let subscriptions: InMemorySubscriptionRepository;
   let categories: InMemoryCategoryRepository;
+  let users: InMemoryUserRepository;
   let updateSubscription: ReturnType<typeof makeUpdateSubscription>;
   let netflixId: string;
 
   beforeEach(async () => {
     subscriptions = new InMemorySubscriptionRepository();
     categories = new InMemoryCategoryRepository();
+    users = new InMemoryUserRepository();
     updateSubscription = makeUpdateSubscription({
       subscriptions,
       categories,
+      users,
       clock: new FixedClock("2026-11-30T12:00:00.000Z"),
     });
     netflixId = (await subscriptions.create(netflix)).id;
+  });
+
+  describe("Free plan read-only mode (RF-12, RN-10)", () => {
+    const READ_ONLY = { ok: false, error: "FREE_PLAN_READ_ONLY" };
+
+    /** Suma `count` suscripciones a las de Ana (Netflix ya es una activa). */
+    async function seed(count: number, overrides: Partial<NewSubscription> = {}) {
+      for (let i = 1; i <= count; i++) {
+        await subscriptions.create({ ...netflix, name: `Seeded ${i}`, ...overrides });
+      }
+    }
+
+    function rename(userId = ANA, name = "Netflix Premium") {
+      return updateSubscription({ userId, id: netflixId, changes: { name } });
+    }
+
+    it("rejects edits while more than 5 subscriptions are active and changes nothing", async () => {
+      await seed(5);
+
+      expect(await rename()).toEqual(READ_ONLY);
+      expect(await subscriptions.findOwned(ANA, netflixId)).toMatchObject({ name: "Netflix" });
+    });
+
+    it("reports read-only mode before validating the changes", async () => {
+      await seed(5);
+
+      expect(await rename(ANA, "")).toEqual(READ_ONLY);
+    });
+
+    it("allows edits again once the user is back at 5 active", async () => {
+      await seed(4);
+
+      expect((await rename()).ok).toBe(true);
+    });
+
+    it("does not count paused or cancelled subscriptions (RN-06)", async () => {
+      await seed(3, { status: "paused" });
+      await seed(3, { status: "cancelled" });
+
+      expect((await rename()).ok).toBe(true);
+    });
+
+    it("answers NOT_FOUND for another user's subscription, even in read-only mode (RN-08)", async () => {
+      await seed(6, { userId: BEA });
+
+      expect(await rename(BEA)).toEqual(NOT_FOUND);
+    });
+
+    it("never applies on Pro (RN-07)", async () => {
+      users.setPlan(ANA, "pro");
+      await seed(7);
+
+      expect((await rename()).ok).toBe(true);
+    });
   });
 
   describe("category (RF-10)", () => {

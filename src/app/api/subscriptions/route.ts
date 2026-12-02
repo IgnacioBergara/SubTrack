@@ -35,7 +35,11 @@ export async function POST(request: Request): Promise<Response> {
   if (!body) return Response.json({ errors: ["INVALID_BODY"] }, { status: 400 });
 
   const result = await createSubscription({ ...body, userId });
-  if (!result.ok) return Response.json({ errors: result.errors }, { status: 400 });
+  if (!result.ok) {
+    // Pendiente (RF-12)
+    const errors = "errors" in result ? result.errors : [result.error];
+    return Response.json({ errors }, { status: 400 });
+  }
 
   return Response.json({ subscription: result.subscription }, { status: 201 });
 }

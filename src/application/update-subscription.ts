@@ -10,6 +10,7 @@ import {
   CategoryNotFoundError,
   type SubscriptionRepository,
 } from "./ports/subscription-repository";
+import type { UserRepository } from "./ports/user-repository";
 import { type SubscriptionView, toSubscriptionView } from "./subscription-view";
 
 /** Edición parcial: solo se cambian los campos presentes, sin validar todavía. */
@@ -33,6 +34,8 @@ export interface UpdateSubscriptionInput {
 export type UpdateSubscriptionResult =
   | { ok: true; subscription: SubscriptionView }
   | { ok: false; error: "NOT_FOUND" }
+  /** RF-12: un downgrade dejó más de 5 activas en Free; quedan en solo lectura (RN-10). */
+  | { ok: false; error: "FREE_PLAN_READ_ONLY" }
   | {
       ok: false;
       error: "VALIDATION_FAILED";
@@ -42,6 +45,7 @@ export type UpdateSubscriptionResult =
 export interface UpdateSubscriptionDeps {
   subscriptions: SubscriptionRepository;
   categories: CategoryRepository;
+  users: UserRepository;
   clock: Clock;
 }
 
@@ -49,6 +53,7 @@ export interface UpdateSubscriptionDeps {
 export function makeUpdateSubscription({
   subscriptions,
   categories,
+  users,
   clock,
 }: UpdateSubscriptionDeps) {
   return async function updateSubscription({
@@ -56,6 +61,9 @@ export function makeUpdateSubscription({
     id,
     changes,
   }: UpdateSubscriptionInput): Promise<UpdateSubscriptionResult> {
+    // Pendiente (RF-12)
+    void users;
+
     // Primero la propiedad: a quien no es dueño no se le valida nada, así no aprende nada.
     const current = await subscriptions.findOwned(userId, id);
     if (!current) return NOT_FOUND;

@@ -2,6 +2,7 @@ import { toIsoDate } from "@/domain/calendar-date";
 import { applyStatusAction, isStatusAction } from "@/domain/subscription-status";
 import type { Clock } from "./ports/clock";
 import type { SubscriptionRepository } from "./ports/subscription-repository";
+import type { UserRepository } from "./ports/user-repository";
 import { type SubscriptionView, toSubscriptionView } from "./subscription-view";
 
 export interface ChangeSubscriptionStatusInput {
@@ -14,16 +15,22 @@ export interface ChangeSubscriptionStatusInput {
 
 export type ChangeSubscriptionStatusResult =
   | { ok: true; subscription: SubscriptionView }
-  | { ok: false; error: "ACTION_INVALID" | "NOT_FOUND" | "INVALID_TRANSITION" };
+  | {
+      ok: false;
+      /** FREE_PLAN_LIMIT_REACHED: reanudar superaría las 5 activas del plan Free (RF-12). */
+      error: "ACTION_INVALID" | "NOT_FOUND" | "INVALID_TRANSITION" | "FREE_PLAN_LIMIT_REACHED";
+    };
 
 export interface ChangeSubscriptionStatusDeps {
   subscriptions: SubscriptionRepository;
+  users: UserRepository;
   clock: Clock;
 }
 
 /** RF-09: pausa, reanuda o cancela una suscripción propia y registra cuándo. */
 export function makeChangeSubscriptionStatus({
   subscriptions,
+  users,
   clock,
 }: ChangeSubscriptionStatusDeps) {
   return async function changeSubscriptionStatus({
@@ -31,6 +38,9 @@ export function makeChangeSubscriptionStatus({
     id,
     action,
   }: ChangeSubscriptionStatusInput): Promise<ChangeSubscriptionStatusResult> {
+    // Pendiente (RF-12)
+    void users;
+
     // Validar la acción no revela nada de la suscripción, así que puede ir primero.
     if (!isStatusAction(action)) return { ok: false, error: "ACTION_INVALID" };
 

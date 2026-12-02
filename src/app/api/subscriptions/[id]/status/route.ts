@@ -12,6 +12,8 @@ const ERROR_STATUS = {
   NOT_FOUND: 404,
   // La acción es válida, pero choca con el estado actual de la suscripción.
   INVALID_TRANSITION: 409,
+  // Pendiente (RF-12)
+  FREE_PLAN_LIMIT_REACHED: 400,
 } as const;
 
 /**

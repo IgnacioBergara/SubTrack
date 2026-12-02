@@ -10,6 +10,7 @@ import {
   CategoryNotFoundError,
   type SubscriptionRepository,
 } from "./ports/subscription-repository";
+import type { UserRepository } from "./ports/user-repository";
 import { type SubscriptionView, toSubscriptionView } from "./subscription-view";
 
 export type { SubscriptionView } from "./subscription-view";
@@ -28,11 +29,14 @@ export interface CreateSubscriptionInput {
 
 export type CreateSubscriptionResult =
   | { ok: true; subscription: SubscriptionView }
-  | { ok: false; errors: (SubscriptionValidationError | "CATEGORY_NOT_FOUND")[] };
+  | { ok: false; errors: (SubscriptionValidationError | "CATEGORY_NOT_FOUND")[] }
+  /** RF-12: el plan Free ya tiene 5 activas (RN-07, RN-10). */
+  | { ok: false; error: "FREE_PLAN_LIMIT_REACHED" };
 
 export interface CreateSubscriptionDeps {
   subscriptions: SubscriptionRepository;
   categories: CategoryRepository;
+  users: UserRepository;
   clock: Clock;
 }
 
@@ -40,6 +44,7 @@ export interface CreateSubscriptionDeps {
 export function makeCreateSubscription({
   subscriptions,
   categories,
+  users,
   clock,
 }: CreateSubscriptionDeps) {
   return async function createSubscription({
@@ -47,6 +52,9 @@ export function makeCreateSubscription({
     categoryId = null,
     ...fields
   }: CreateSubscriptionInput): Promise<CreateSubscriptionResult> {
+    // Pendiente (RF-12)
+    void users;
+
     // Todos los errores juntos: los de los campos y el de la categoría.
     const validation = validateSubscription(fields);
     const categoryOk = await canUseCategory(categories, userId, categoryId);

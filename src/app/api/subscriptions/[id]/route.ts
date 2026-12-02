@@ -26,7 +26,9 @@ export async function PATCH(request: Request, { params }: RouteContext): Promise
 
   if (result.ok) return Response.json({ subscription: result.subscription });
   if (result.error === "NOT_FOUND") return Response.json(NOT_FOUND, { status: 404 });
-  return Response.json({ errors: result.errors }, { status: 400 });
+  // Pendiente (RF-12)
+  const errors = "errors" in result ? result.errors : [result.error];
+  return Response.json({ errors }, { status: 400 });
 }
 
 /**

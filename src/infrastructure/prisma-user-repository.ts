@@ -45,9 +45,20 @@ export class PrismaUserRepository implements UserRepository {
     plan: Plan,
     occurredAt: Date,
   ): Promise<PlanChangeOutcome> {
-    // Pendiente (RF-13)
-    void [userId, plan, occurredAt];
-    throw new Error("Not implemented");
+    // La condición de "más nuevo" va en el mismo UPDATE: dos entregas simultáneas del
+    // mismo evento no pueden aplicarse las dos.
+    const { count } = await this.prisma.user.updateMany({
+      where: {
+        id: userId,
+        OR: [{ planChangedAt: null }, { planChangedAt: { lt: occurredAt } }],
+      },
+      data: { plan, planChangedAt: occurredAt },
+    });
+    if (count === 1) return "changed";
+
+    // No se tocó ninguna fila: o el usuario no existe, o ya tenía un cambio igual o más nuevo.
+    const exists = await this.prisma.user.count({ where: { id: userId } });
+    return exists ? "stale" : "not_found";
   }
 }
 

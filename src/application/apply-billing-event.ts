@@ -1,4 +1,4 @@
-import type { UserRepository } from "./ports/user-repository";
+import type { PlanChangeOutcome, UserRepository } from "./ports/user-repository";
 
 /**
  * Lo que la pasarela de pago informa, ya traducido a términos de SubTrack. El adaptador
@@ -16,6 +16,13 @@ export type ApplyBillingEventResult =
   | { ok: true; outcome: "applied" | "ignored" }
   | { ok: false; error: "USER_NOT_FOUND" };
 
+const RESULTS: Record<PlanChangeOutcome, ApplyBillingEventResult> = {
+  changed: { ok: true, outcome: "applied" },
+  // Repetido o atrasado: ya hay un cambio igual o más nuevo aplicado.
+  stale: { ok: true, outcome: "ignored" },
+  not_found: { ok: false, error: "USER_NOT_FOUND" },
+};
+
 export interface ApplyBillingEventDeps {
   users: UserRepository;
 }
@@ -23,8 +30,8 @@ export interface ApplyBillingEventDeps {
 /** RF-13: el webhook activa o desactiva Pro, y procesar un evento dos veces no cambia nada. */
 export function makeApplyBillingEvent({ users }: ApplyBillingEventDeps) {
   return async function applyBillingEvent(event: BillingEvent): Promise<ApplyBillingEventResult> {
-    // Pendiente (RF-13)
-    void [users, event];
-    throw new Error("Not implemented");
+    const plan = event.type === "pro_activated" ? "pro" : "free";
+    const outcome = await users.changePlanIfNewer(event.userId, plan, event.occurredAt);
+    return RESULTS[outcome];
   };
 }

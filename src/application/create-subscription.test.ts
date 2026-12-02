@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { type CreateSubscriptionInput, makeCreateSubscription } from "./create-subscription";
-import { CategoryNotFoundError } from "./ports/subscription-repository";
+import { CategoryNotFoundError, type NewSubscription } from "./ports/subscription-repository";
 import { FixedClock } from "./testing/fixed-clock";
 import { InMemoryCategoryRepository } from "./testing/in-memory-category-repository";
 import { InMemorySubscriptionRepository } from "./testing/in-memory-subscription-repository";
+import { InMemoryUserRepository } from "./testing/in-memory-user-repository";
 
 const netflix: CreateSubscriptionInput = {
   userId: "user-1",
@@ -17,11 +18,13 @@ const netflix: CreateSubscriptionInput = {
 describe("createSubscription", () => {
   let subscriptions: InMemorySubscriptionRepository;
   let categories: InMemoryCategoryRepository;
+  let users: InMemoryUserRepository;
 
   function createWithClock(isoInstant: string) {
     return makeCreateSubscription({
       subscriptions,
       categories,
+      users,
       clock: new FixedClock(isoInstant),
     });
   }
@@ -31,7 +34,80 @@ describe("createSubscription", () => {
   beforeEach(() => {
     subscriptions = new InMemorySubscriptionRepository();
     categories = new InMemoryCategoryRepository();
+    users = new InMemoryUserRepository();
     createSubscription = createWithClock("2026-11-28T12:00:00.000Z");
+  });
+
+  describe("Free plan limit (RF-12)", () => {
+    const LIMIT_REACHED = { ok: false, error: "FREE_PLAN_LIMIT_REACHED" };
+
+    /** Guarda `count` suscripciones de user-1 directo en el repositorio. */
+    async function seed(count: number, overrides: Partial<NewSubscription> = {}) {
+      for (let i = 1; i <= count; i++) {
+        await subscriptions.create({
+          userId: "user-1",
+          name: `Seeded ${i}`,
+          amountCents: 1_000,
+          currency: "USD",
+          cycle: "monthly",
+          startDate: "2026-01-15",
+          status: "active",
+          statusChangedAt: new Date("2026-01-15T10:30:00.000Z"),
+          categoryId: null,
+          ...overrides,
+        });
+      }
+    }
+
+    it("creates the fifth active subscription on Free (RN-07)", async () => {
+      await seed(4);
+
+      const result = await createSubscription(netflix);
+
+      expect(result.ok).toBe(true);
+      expect(subscriptions.all()).toHaveLength(5);
+    });
+
+    it("rejects the sixth active subscription on Free and stores nothing (RN-07)", async () => {
+      await seed(5);
+
+      expect(await createSubscription(netflix)).toEqual(LIMIT_REACHED);
+      expect(subscriptions.all()).toHaveLength(5);
+    });
+
+    it("rejects new subscriptions while a downgrade left more than 5 active (RN-10)", async () => {
+      await seed(8);
+
+      expect(await createSubscription(netflix)).toEqual(LIMIT_REACHED);
+      expect(subscriptions.all()).toHaveLength(8);
+    });
+
+    it("reports the limit before validating the subscription", async () => {
+      await seed(5);
+
+      expect(await createSubscription({ ...netflix, name: "" })).toEqual(LIMIT_REACHED);
+    });
+
+    it("does not count paused or cancelled subscriptions (RN-06)", async () => {
+      await seed(4);
+      await seed(2, { status: "paused" });
+      await seed(1, { status: "cancelled" });
+
+      expect((await createSubscription(netflix)).ok).toBe(true);
+    });
+
+    it("does not count other users' subscriptions (RN-08)", async () => {
+      await seed(5, { userId: "user-2" });
+
+      expect((await createSubscription(netflix)).ok).toBe(true);
+    });
+
+    it("has no limit on Pro (RN-07)", async () => {
+      users.setPlan("user-1", "pro");
+      await seed(5);
+
+      expect((await createSubscription(netflix)).ok).toBe(true);
+    });
   });
 
   describe("category (RF-10)", () => {

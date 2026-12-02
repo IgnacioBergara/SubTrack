@@ -4,6 +4,7 @@ import {
   type NewUser,
   type UserRepository,
 } from "@/application/ports/user-repository";
+import type { Plan } from "@/domain/plan-limit";
 import type { User } from "@/domain/user";
 
 /** Código de Prisma para violación de un índice único. */
@@ -27,6 +28,15 @@ export class PrismaUserRepository implements UserRepository {
       if (isUniqueViolation(error)) throw new EmailAlreadyTakenError(data.email);
       throw error;
     }
+  }
+
+  async findPlan(userId: string): Promise<Plan> {
+    // El userId sale de una sesión válida: si el usuario no existe, es un error de verdad.
+    const { plan } = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { plan: true },
+    });
+    return plan;
   }
 }
 

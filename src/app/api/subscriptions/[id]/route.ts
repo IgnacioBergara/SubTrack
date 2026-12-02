@@ -1,6 +1,7 @@
 import type { SubscriptionEdit } from "@/application/update-subscription";
 import { deleteSubscription, updateSubscription } from "@/infrastructure/container";
 import { authenticate, unauthenticated } from "../../authenticate";
+import { planLimitResponse } from "../../plan-limit-response";
 import { isCategoryReference } from "../category-reference";
 
 /** Contexto que Next pasa a los handlers de una ruta dinámica. */
@@ -13,6 +14,7 @@ const NOT_FOUND = { errors: ["NOT_FOUND"] };
 /**
  * PATCH /api/subscriptions/:id (RF-08)
  * 200 { subscription } · 400 { errors } · 401 · 404 { errors: ["NOT_FOUND"] } si no existe o es ajena
+ * · 403 { errors: ["FREE_PLAN_READ_ONLY"], upgrade } con más de 5 activas en Free (RF-12)
  */
 export async function PATCH(request: Request, { params }: RouteContext): Promise<Response> {
   const userId = await authenticate(request);
@@ -26,6 +28,7 @@ export async function PATCH(request: Request, { params }: RouteContext): Promise
 
   if (result.ok) return Response.json({ subscription: result.subscription });
   if (result.error === "NOT_FOUND") return Response.json(NOT_FOUND, { status: 404 });
+  if (result.error === "FREE_PLAN_READ_ONLY") return planLimitResponse(result.error);
   return Response.json({ errors: result.errors }, { status: 400 });
 }
 

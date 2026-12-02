@@ -31,6 +31,21 @@ describe("PrismaUserRepository", () => {
     });
   });
 
+  describe("findPlan (RF-12)", () => {
+    it("returns free for a new account (RN-07)", async () => {
+      const { id } = await users.create({ email: "ana@example.com", passwordHash: "hash-1" });
+
+      expect(await users.findPlan(id)).toBe("free");
+    });
+
+    it("returns the stored plan", async () => {
+      const { id } = await users.create({ email: "ana@example.com", passwordHash: "hash-1" });
+      await prisma.user.update({ where: { id }, data: { plan: "pro" } });
+
+      expect(await users.findPlan(id)).toBe("pro");
+    });
+  });
+
   describe("create", () => {
     it("persists the user and returns it with a generated id", async () => {
       const user = await users.create({ email: "ana@example.com", passwordHash: "hash-1" });

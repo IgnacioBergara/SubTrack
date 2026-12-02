@@ -37,11 +37,25 @@ export const registerUser = makeRegisterUser({ users, hasher });
 export const login = makeLogin({ users, hasher, sessions, tokens, clock });
 export const logout = makeLogout({ sessions, tokens });
 export const getSessionUser = makeGetSessionUser({ sessions, tokens, clock });
-export const createSubscription = makeCreateSubscription({ subscriptions, categories, clock });
+export const createSubscription = makeCreateSubscription({
+  subscriptions,
+  categories,
+  users,
+  clock,
+});
 export const listSubscriptions = makeListSubscriptions({ subscriptions, clock });
-export const updateSubscription = makeUpdateSubscription({ subscriptions, categories, clock });
+export const updateSubscription = makeUpdateSubscription({
+  subscriptions,
+  categories,
+  users,
+  clock,
+});
 export const deleteSubscription = makeDeleteSubscription({ subscriptions });
-export const changeSubscriptionStatus = makeChangeSubscriptionStatus({ subscriptions, clock });
+export const changeSubscriptionStatus = makeChangeSubscriptionStatus({
+  subscriptions,
+  users,
+  clock,
+});
 export const createCategory = makeCreateCategory({ categories });
 export const listCategories = makeListCategories({ categories });
 export const renameCategory = makeRenameCategory({ categories });

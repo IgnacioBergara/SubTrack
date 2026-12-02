@@ -1,11 +1,36 @@
-import type { CheckoutRequest, CheckoutSession, PaymentGateway } from "../ports/payment-gateway";
+import type {
+  BillingEvent,
+  CheckoutRequest,
+  CheckoutSession,
+  PaymentGateway,
+  WebhookParseResult,
+} from "../ports/payment-gateway";
 
-/** Doble de PaymentGateway: no sale a la red y recuerda cada pedido. */
+/**
+ * Doble de PaymentGateway: no sale a la red y recuerda cada pedido. Un webhook es válido
+ * si viene con VALID_SIGNATURE; su payload es el BillingEvent en JSON, o "null".
+ */
 export class FakePaymentGateway implements PaymentGateway {
+  static readonly VALID_SIGNATURE = "valid-signature";
   readonly requests: CheckoutRequest[] = [];
 
   async createCheckout(request: CheckoutRequest): Promise<CheckoutSession> {
     this.requests.push(request);
     return { url: `https://checkout.test/session-${this.requests.length}` };
+  }
+
+  parseWebhook(payload: string, signature: string): WebhookParseResult {
+    if (signature !== FakePaymentGateway.VALID_SIGNATURE) {
+      return { ok: false, error: "INVALID_SIGNATURE" };
+    }
+    const event = JSON.parse(payload) as
+      | (Omit<BillingEvent, "occurredAt"> & {
+          occurredAt: string;
+        })
+      | null;
+    return {
+      ok: true,
+      event: event && { ...event, occurredAt: new Date(event.occurredAt) },
+    };
   }
 }

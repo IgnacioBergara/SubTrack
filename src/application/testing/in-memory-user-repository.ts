@@ -1,6 +1,8 @@
 import type { Plan } from "@/domain/plan-limit";
+import { DEFAULT_ALERT_DAYS_BEFORE } from "@/domain/renewal-alert";
 import type { User } from "@/domain/user";
 import {
+  type AlertRecipient,
   EmailAlreadyTakenError,
   type NewUser,
   type PlanChangeOutcome,
@@ -14,6 +16,8 @@ export class InMemoryUserRepository implements UserRepository {
   private readonly plans = new Map<string, Plan>();
   /** Instante del último cambio de plan aplicado, como users.plan_changed_at. */
   private readonly planChangedAt = new Map<string, Date>();
+  /** RN-09: N de cada usuario; los que no figuran usan el valor por defecto, como en la base. */
+  private readonly alertDaysBefore = new Map<string, number>();
   private nextId = 1;
 
   async findByEmail(email: string): Promise<User | null> {
@@ -42,6 +46,21 @@ export class InMemoryUserRepository implements UserRepository {
     this.plans.set(userId, plan);
     this.planChangedAt.set(userId, occurredAt);
     return "changed";
+  }
+
+  async findAlertRecipients(): Promise<AlertRecipient[]> {
+    return this.all()
+      .filter((user) => this.plans.get(user.id) === "pro")
+      .map((user) => ({
+        userId: user.id,
+        email: user.email,
+        alertDaysBefore: this.alertDaysBefore.get(user.id) ?? DEFAULT_ALERT_DAYS_BEFORE,
+      }));
+  }
+
+  /** Solo para preparar tests: cambia el N de un usuario. */
+  setAlertDaysBefore(userId: string, days: number): void {
+    this.alertDaysBefore.set(userId, days);
   }
 
   /** Solo para preparar tests: cambia el plan de un usuario. */

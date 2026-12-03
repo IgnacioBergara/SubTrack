@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import {
+  type AlertRecipient,
   EmailAlreadyTakenError,
   type NewUser,
   type PlanChangeOutcome,
@@ -59,6 +60,11 @@ export class PrismaUserRepository implements UserRepository {
     // No se tocó ninguna fila: o el usuario no existe, o ya tenía un cambio igual o más nuevo.
     const exists = await this.prisma.user.count({ where: { id: userId } });
     return exists ? "stale" : "not_found";
+  }
+
+  async findAlertRecipients(): Promise<AlertRecipient[]> {
+    // Pendiente (RF-14): la columna alert_days_before llega con la migración del adaptador.
+    throw new Error("Not implemented");
   }
 }
 

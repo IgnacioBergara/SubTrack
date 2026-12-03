@@ -66,12 +66,15 @@ function toBillingEvent(event: Stripe.Event): BillingEvent | null {
       const session = event.data.object;
       // Con medios de pago asincrónicos el checkout se completa antes de cobrar.
       if (session.payment_status === "unpaid" || !session.client_reference_id) return null;
-      // Pendiente (RF-16): traducir session.subscription.
       return {
         type: "pro_activated",
         userId: session.client_reference_id,
         occurredAt,
-        gatewaySubscriptionId: null,
+        // En el webhook llega como id; expandido sería el objeto. Sin suscripción, null.
+        gatewaySubscriptionId:
+          typeof session.subscription === "string"
+            ? session.subscription
+            : (session.subscription?.id ?? null),
       };
     }
     case "customer.subscription.deleted": {

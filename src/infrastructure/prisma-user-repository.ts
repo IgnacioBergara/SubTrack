@@ -63,8 +63,12 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async findAlertRecipients(): Promise<AlertRecipient[]> {
-    // Pendiente (RF-14)
-    throw new Error("Not implemented");
+    // RF-14: los avisos por email son del plan Pro.
+    const rows = await this.prisma.user.findMany({
+      where: { plan: "pro" },
+      select: { id: true, email: true, alertDaysBefore: true },
+    });
+    return rows.map(({ id, ...recipient }) => ({ userId: id, ...recipient }));
   }
 }
 

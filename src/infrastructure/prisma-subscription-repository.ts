@@ -8,6 +8,7 @@ import {
 } from "@/application/ports/subscription-repository";
 import { toIsoDate } from "@/domain/calendar-date";
 import type { Subscription, SubscriptionStatus } from "@/domain/subscription";
+import { fromIsoDate } from "./prisma/date-column";
 
 /** SubscriptionRepository sobre Postgres con Prisma. */
 export class PrismaSubscriptionRepository implements SubscriptionRepository {
@@ -84,14 +85,6 @@ export class PrismaSubscriptionRepository implements SubscriptionRepository {
       throw error;
     }
   }
-}
-
-/**
- * Prisma representa una columna DATE como la medianoche UTC de ese día.
- * Convertir siempre en UTC evita que la fecha se corra según la zona horaria del servidor.
- */
-function fromIsoDate(isoDate: string): Date {
-  return new Date(`${isoDate}T00:00:00.000Z`);
 }
 
 /** Código de Prisma cuando el registro a modificar no existe (o no cumple el where). */

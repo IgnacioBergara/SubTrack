@@ -1,4 +1,5 @@
 import { toIsoDate } from "@/domain/calendar-date";
+import type { CategoryAccessError } from "@/domain/plan-limit";
 import {
   type SubscriptionValidationError,
   validateSubscription,
@@ -32,7 +33,9 @@ export type CreateSubscriptionResult =
   | { ok: true; subscription: SubscriptionView }
   | { ok: false; errors: (SubscriptionValidationError | "CATEGORY_NOT_FOUND")[] }
   /** RF-12: el plan Free ya tiene 5 activas (RN-07, RN-10). */
-  | { ok: false; error: "FREE_PLAN_LIMIT_REACHED" };
+  | { ok: false; error: "FREE_PLAN_LIMIT_REACHED" }
+  /** RF-12: asignar una categoría es del plan Pro. */
+  | { ok: false; error: CategoryAccessError };
 
 export interface CreateSubscriptionDeps {
   subscriptions: SubscriptionRepository;

@@ -38,6 +38,10 @@ export async function POST(request: Request): Promise<Response> {
 
   const result = await createSubscription({ ...body, userId });
   if (!result.ok) {
+    if ("error" in result && result.error === "CATEGORIES_REQUIRE_PRO") {
+      // Pendiente (RF-12)
+      return Response.json({ errors: ["NOT_IMPLEMENTED"] }, { status: 501 });
+    }
     if ("error" in result) return planLimitResponse(result.error);
     return Response.json({ errors: result.errors }, { status: 400 });
   }

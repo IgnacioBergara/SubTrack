@@ -1,6 +1,8 @@
 import { type CategoryNameError, categoryNameKey, validateCategoryName } from "@/domain/category";
+import type { CategoryAccessError } from "@/domain/plan-limit";
 import { type CategoryView, toCategoryView } from "./category-view";
 import { type CategoryRepository, CategoryNameTakenError } from "./ports/category-repository";
+import type { UserRepository } from "./ports/user-repository";
 
 export interface CreateCategoryInput {
   /** Usuario autenticado; viene de la sesión. */
@@ -10,18 +12,24 @@ export interface CreateCategoryInput {
 
 export type CreateCategoryResult =
   | { ok: true; category: CategoryView }
-  | { ok: false; error: CategoryNameError | "NAME_TAKEN" };
+  | { ok: false; error: CategoryNameError | "NAME_TAKEN" }
+  /** RF-12: las categorías son del plan Pro. */
+  | { ok: false; error: CategoryAccessError };
 
 export interface CreateCategoryDeps {
   categories: CategoryRepository;
+  users: UserRepository;
 }
 
 /** RF-10: crea una categoría propia con un nombre que el usuario todavía no use. */
-export function makeCreateCategory({ categories }: CreateCategoryDeps) {
+export function makeCreateCategory({ categories, users }: CreateCategoryDeps) {
   return async function createCategory({
     userId,
     name,
   }: CreateCategoryInput): Promise<CreateCategoryResult> {
+    // Pendiente (RF-12)
+    void users;
+
     const validation = validateCategoryName(name);
     if (!validation.ok) return validation;
 

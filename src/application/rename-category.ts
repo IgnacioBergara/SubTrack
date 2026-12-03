@@ -1,6 +1,8 @@
 import { type CategoryNameError, categoryNameKey, validateCategoryName } from "@/domain/category";
+import type { CategoryAccessError } from "@/domain/plan-limit";
 import { type CategoryView, toCategoryView } from "./category-view";
 import { type CategoryRepository, CategoryNameTakenError } from "./ports/category-repository";
+import type { UserRepository } from "./ports/user-repository";
 
 export interface RenameCategoryInput {
   /** Usuario autenticado; viene de la sesión. */
@@ -11,14 +13,17 @@ export interface RenameCategoryInput {
 
 export type RenameCategoryResult =
   | { ok: true; category: CategoryView }
-  | { ok: false; error: "NOT_FOUND" | CategoryNameError | "NAME_TAKEN" };
+  | { ok: false; error: "NOT_FOUND" | CategoryNameError | "NAME_TAKEN" }
+  /** RF-12: las categorías son del plan Pro. */
+  | { ok: false; error: CategoryAccessError };
 
 export interface RenameCategoryDeps {
   categories: CategoryRepository;
+  users: UserRepository;
 }
 
 /** RF-10: el dueño renombra su categoría; una ajena se trata como inexistente (RN-08). */
-export function makeRenameCategory({ categories }: RenameCategoryDeps) {
+export function makeRenameCategory({ categories, users }: RenameCategoryDeps) {
   return async function renameCategory({
     userId,
     id,
@@ -26,6 +31,9 @@ export function makeRenameCategory({ categories }: RenameCategoryDeps) {
   }: RenameCategoryInput): Promise<RenameCategoryResult> {
     // Primero la propiedad: a quien no es dueño no se le valida nada (ADR 0007).
     if (!(await categories.findOwned(userId, id))) return NOT_FOUND;
+
+    // Pendiente (RF-12)
+    void users;
 
     const validation = validateCategoryName(name);
     if (!validation.ok) return validation;

@@ -1,4 +1,5 @@
 import { toIsoDate } from "@/domain/calendar-date";
+import type { CategoryAccessError } from "@/domain/plan-limit";
 import {
   type SubscriptionValidationError,
   validateSubscription,
@@ -37,6 +38,8 @@ export type UpdateSubscriptionResult =
   | { ok: false; error: "NOT_FOUND" }
   /** RF-12: un downgrade dejó más de 5 activas en Free; quedan en solo lectura (RN-10). */
   | { ok: false; error: "FREE_PLAN_READ_ONLY" }
+  /** RF-12: asignar una categoría es del plan Pro; sacarla o conservarla no. */
+  | { ok: false; error: CategoryAccessError }
   | {
       ok: false;
       error: "VALIDATION_FAILED";

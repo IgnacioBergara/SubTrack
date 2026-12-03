@@ -37,3 +37,18 @@ export function checkPlanLimit(
   }
   return { ok: true };
 }
+
+/** Las categorías son del plan Pro, junto con las suscripciones ilimitadas. */
+export type CategoryAccessError = "CATEGORIES_REQUIRE_PRO";
+
+export type CategoryAccessResult = { ok: true } | { ok: false; error: CategoryAccessError };
+
+/**
+ * RF-12: decide si el plan permite crear, renombrar y asignar categorías. Listarlas, borrarlas
+ * y sacarle la categoría a una suscripción no pasan por acá: siguen disponibles en Free.
+ */
+export function checkCategoryAccess(plan: Plan): CategoryAccessResult {
+  // Pendiente (RF-12)
+  void plan;
+  throw new Error("Not implemented");
+}

@@ -148,6 +148,11 @@ describe("POST /api/subscriptions", () => {
   });
 
   describe("category (RF-10)", () => {
+    // Asignar categorías es del plan Pro (RF-12).
+    beforeEach(async () => {
+      await prisma.user.update({ where: { id: anaId }, data: { plan: "pro" } });
+    });
+
     it("assigns one of the user's categories and returns it", async () => {
       const video = await prisma.category.create({
         data: { userId: anaId, name: "Video", nameKey: "video" },
@@ -202,6 +207,21 @@ describe("POST /api/subscriptions on the Free plan (RF-12)", () => {
       upgrade: { plan: "pro", message: expect.stringMatching(/5 suscripciones activas.*Pro/s) },
     });
     expect(await prisma.subscription.count()).toBe(5);
+  });
+
+  it("responds 403 CATEGORIES_REQUIRE_PRO for a subscription with a category and stores nothing", async () => {
+    const video = await prisma.category.create({
+      data: { userId: anaId, name: "Video", nameKey: "video" },
+    });
+
+    const response = await create({ ...netflix, categoryId: video.id }, anaCookie);
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      errors: ["CATEGORIES_REQUIRE_PRO"],
+      upgrade: { plan: "pro", message: expect.stringMatching(/categorías.*Pro/s) },
+    });
+    expect(await prisma.subscription.count()).toBe(0);
   });
 
   it("responds 201 for the same request on Pro", async () => {

@@ -29,6 +29,10 @@ export async function PATCH(request: Request, { params }: RouteContext): Promise
   if (result.ok) return Response.json({ subscription: result.subscription });
   if (result.error === "NOT_FOUND") return Response.json(NOT_FOUND, { status: 404 });
   if (result.error === "FREE_PLAN_READ_ONLY") return planLimitResponse(result.error);
+  if (result.error === "CATEGORIES_REQUIRE_PRO") {
+    // Pendiente (RF-12)
+    return Response.json({ errors: ["NOT_IMPLEMENTED"] }, { status: 501 });
+  }
   return Response.json({ errors: result.errors }, { status: 400 });
 }
 

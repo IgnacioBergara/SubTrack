@@ -92,9 +92,9 @@ export const changeSubscriptionStatus = makeChangeSubscriptionStatus({
   users,
   clock,
 });
-export const createCategory = makeCreateCategory({ categories });
+export const createCategory = makeCreateCategory({ categories, users });
 export const listCategories = makeListCategories({ categories });
-export const renameCategory = makeRenameCategory({ categories });
+export const renameCategory = makeRenameCategory({ categories, users });
 export const deleteCategory = makeDeleteCategory({ categories });
 export const getExpenseDashboard = makeGetExpenseDashboard({ subscriptions, categories });
 export const startCheckout = makeStartCheckout({ users, payments });

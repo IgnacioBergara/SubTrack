@@ -21,7 +21,38 @@ export const SUBSCRIPTIONS_CSV_HEADER = [
  * Los importes van en unidades con punto decimal ("10.99"), que cualquier planilla entiende.
  */
 export function toSubscriptionsCsv(rows: SubscriptionCsvRow[]): string {
-  // Pendiente (RF-15)
-  void rows;
-  throw new Error("Not implemented");
+  const lines = [SUBSCRIPTIONS_CSV_HEADER, ...rows.map(toCells)].map((cells) =>
+    cells.map(toCsvField).join(","),
+  );
+  return lines.map((line) => `${line}\r\n`).join("");
+}
+
+function toCells(row: SubscriptionCsvRow): string[] {
+  return [
+    row.name,
+    row.categoryName ?? "",
+    toUnits(row.amountCents),
+    row.currency,
+    row.cycle,
+    row.startDate,
+    row.nextRenewal ?? "",
+    toUnits(row.monthlyCostCents),
+    row.status,
+  ];
+}
+
+/** 123405 → "1234.05". Los importes son enteros no negativos (ADR 0003). */
+function toUnits(cents: number): string {
+  return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, "0")}`;
+}
+
+/** Lo que una planilla interpretaría como fórmula si una celda empieza así. */
+const FORMULA_START = /^[=+\-@\t\r]/;
+/** Lo que obliga a encerrar el campo entre comillas (RFC 4180). */
+const NEEDS_QUOTES = /[",\r\n]/;
+
+function toCsvField(value: string): string {
+  // Un apóstrofo adelante hace que la planilla lo muestre como texto y no lo ejecute.
+  const safe = FORMULA_START.test(value) ? `'${value}` : value;
+  return NEEDS_QUOTES.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }

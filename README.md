@@ -10,7 +10,7 @@ SaaS para registrar suscripciones (streaming, software, hosting, gimnasio), ver 
 | v0.2    | Cuentas: registro, login y sesión                           | ✅ Publicada |
 | v0.3    | CRUD de suscripciones                                       | ✅ Publicada |
 | v0.4    | Categorías y panel de gastos                                | ✅ Publicada |
-| v0.5    | Planes Free/Pro y pagos con Stripe (modo test)              | Pendiente    |
+| v0.5    | Planes Free/Pro y pagos con Stripe (modo test)              | ✅ Publicada |
 | v0.6    | Avisos de renovación                                        | Pendiente    |
 | v1.0    | Exportar CSV y eliminar cuenta                              | Pendiente    |
 
@@ -35,11 +35,12 @@ src/
 │   ├── subscription-status.ts      Transiciones de estado (RF-09, RN-06)
 │   ├── category.ts                 Nombre de categoría y su clave de comparación (RF-10)
 │   ├── expense-summary.ts          Totales por moneda y desglose por categoría (RF-11)
+│   ├── plan-limit.ts               Límite de suscripciones activas del plan Free (RN-07, RN-10)
 │   └── registration-validation.ts  Email y contraseña al registrarse (RF-04)
-├── application/     Casos de uso (cuentas, suscripciones, categorías y panel) y sus ports.
-│   ├── ports/                      Interfaces: repositorios, hasher, tokens, reloj
+├── application/     Casos de uso (cuentas, suscripciones, categorías, panel y pagos) y sus ports.
+│   ├── ports/                      Interfaces: repositorios, hasher, tokens, reloj, pasarela de pago
 │   └── testing/                    Dobles en memoria para los tests unitarios
-├── infrastructure/  Adaptadores: Prisma, bcrypt, node:crypto, reloj del sistema.
+├── infrastructure/  Adaptadores: Prisma, bcrypt, node:crypto, Stripe, reloj del sistema.
 │   └── container.ts                Composition root: conecta casos de uso y adaptadores
 └── app/             Next.js: UI y route handlers en api/
 ```
@@ -55,21 +56,25 @@ src/
 | `POST /api/auth/register`                    | 201 `{ user }` · 400 `{ errors }` · 409 `EMAIL_TAKEN`       |
 | `POST /api/auth/login`                       | 200 `{ expiresAt }` + cookie de sesión · 400 · 401 genérico |
 | `POST /api/auth/logout`                      | 204 y cookie borrada, haya o no una sesión abierta          |
-| `POST /api/subscriptions`                    | 201 `{ subscription }` · 400 `{ errors }` · 401             |
+| `POST /api/subscriptions`                    | 201 `{ subscription }` · 400 `{ errors }` · 401 · 403       |
 | `GET /api/subscriptions?status=&categoryId=` | 200 `{ subscriptions }` por próxima renovación · 400 · 401  |
-| `PATCH /api/subscriptions/:id`               | 200 `{ subscription }` · 400 · 401 · 404                    |
+| `PATCH /api/subscriptions/:id`               | 200 `{ subscription }` · 400 · 401 · 403 · 404              |
 | `DELETE /api/subscriptions/:id`              | 204 · 401 · 404                                             |
-| `POST /api/subscriptions/:id/status`         | 200 `{ subscription }` · 400 · 401 · 404 · 409              |
+| `POST /api/subscriptions/:id/status`         | 200 `{ subscription }` · 400 · 401 · 403 · 404 · 409        |
 | `GET /api/categories`                        | 200 `{ categories }` por nombre · 401                       |
 | `POST /api/categories`                       | 201 `{ category }` · 400 · 401 · 409 `NAME_TAKEN`           |
 | `PATCH /api/categories/:id`                  | 200 `{ category }` · 400 · 401 · 404 · 409 `NAME_TAKEN`     |
 | `DELETE /api/categories/:id`                 | 204 · 401 · 404 · 409 `CATEGORY_IN_USE`                     |
 | `GET /api/dashboard`                         | 200 `{ currencies }` · 401                                  |
+| `POST /api/billing/checkout`                 | 200 `{ url }` · 401 · 409 `ALREADY_PRO`                     |
+| `POST /api/billing/webhook`                  | 200 `{ received }` · 400 `INVALID_SIGNATURE`                |
 
 - La sesión viaja en la cookie `subtrack_session` (`HttpOnly`, `Secure`, `SameSite=Lax`), y en la base se guarda solo el hash del token.
 - El usuario sale siempre de la sesión. Una suscripción o categoría ajena responde el mismo 404 que una inexistente ([ADR 0007](docs/adr/0007-aislamiento-por-usuario.md)).
 - Cada suscripción se devuelve con `nextRenewal`, `monthlyCostCents` y `categoryId`, nunca con su dueño. Asignarle una categoría ajena o inexistente responde 400 `CATEGORY_NOT_FOUND`.
 - El panel devuelve un bloque por moneda, sin convertir importes, con el total mensual, el anual y el desglose por categoría de las suscripciones activas ([ADR 0008](docs/adr/0008-totales-del-panel-de-gastos.md)).
+- El plan Free permite hasta 5 suscripciones activas. Crear o reanudar con 5 activas responde 403 `FREE_PLAN_LIMIT_REACHED`. Con más de 5, por ejemplo después de dejar Pro, editar responde 403 `FREE_PLAN_READ_ONLY`. Borrar, pausar y cancelar siempre se permiten. Los 403 traen `upgrade: { plan: "pro", message }`.
+- El checkout devuelve la URL de Stripe, pero el plan solo cambia con el webhook firmado: `checkout.session.completed` activa Pro y `customer.subscription.deleted` lo baja a Free. Un evento repetido o atrasado no tiene efecto ([ADR 0009](docs/adr/0009-limite-free-y-pagos-con-stripe.md)).
 
 ### Estados de una suscripción
 
@@ -91,6 +96,7 @@ Una acción que no figura responde 409 `INVALID_TRANSITION`. Una suscripción pa
 6. [Sesiones en la base de datos con cookie HttpOnly](docs/adr/0006-sesiones-en-base-de-datos.md)
 7. [Aislamiento por usuario](docs/adr/0007-aislamiento-por-usuario.md)
 8. [Totales del panel de gastos](docs/adr/0008-totales-del-panel-de-gastos.md)
+9. [Límite del plan Free y pagos con Stripe](docs/adr/0009-limite-free-y-pagos-con-stripe.md)
 
 ## Cómo correrlo
 
@@ -105,6 +111,23 @@ npm run dev            # http://localhost:3000
 ```
 
 `npm run db:down` apaga la base. Los datos quedan en un volumen de Docker.
+
+### Pagos con Stripe (modo test)
+
+La app funciona sin Stripe. Las variables solo se exigen al usar `/api/billing/*`.
+
+1. En el dashboard de Stripe, con **Test mode** activado, creá un producto "Pro" con un precio recurrente.
+2. Completá en `.env`:
+   - `STRIPE_SECRET_KEY`: la clave `sk_test_...`.
+   - `STRIPE_PRICE_ID`: el `price_...` del producto Pro.
+   - `APP_URL`: la URL de la app.
+3. Reenviá los webhooks a la app con la [Stripe CLI](https://docs.stripe.com/stripe-cli) y copiá el `whsec_...` que muestra en `STRIPE_WEBHOOK_SECRET`:
+
+   ```bash
+   stripe listen --forward-to localhost:3000/api/billing/webhook
+   ```
+
+4. Pagá con la tarjeta de prueba `4242 4242 4242 4242`, cualquier fecha futura y cualquier CVC.
 
 ## Tests y calidad
 
@@ -122,8 +145,8 @@ Los tests de integración aplican las migraciones al schema `test` antes de corr
 
 | Tipo        | Cantidad | Qué cubren                                                                          |
 | ----------- | -------- | ----------------------------------------------------------------------------------- |
-| Unitarios   | 272      | Dominio (100 % líneas y ramas), casos de uso y adaptadores sin base                 |
-| Integración | 168      | Repositorios de Prisma, endpoints, autorización por endpoint y rendimiento (RNF-06) |
+| Unitarios   | 334      | Dominio (100 % líneas y ramas), casos de uso y adaptadores sin base ni red          |
+| Integración | 194      | Repositorios de Prisma, endpoints, autorización por endpoint y rendimiento (RNF-06) |
 | E2E         | 0        | —                                                                                   |
 
 ## Flujo de trabajo

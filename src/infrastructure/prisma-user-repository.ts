@@ -72,15 +72,16 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async findAlertSettings(userId: string): Promise<{ plan: Plan; alertDaysBefore: number }> {
-    // Pendiente (RF-14)
-    void userId;
-    throw new Error("Not implemented");
+    // Igual que findPlan: el userId sale de una sesión válida.
+    return this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { plan: true, alertDaysBefore: true },
+    });
   }
 
   async updateAlertDaysBefore(userId: string, days: number): Promise<void> {
-    // Pendiente (RF-14)
-    void [userId, days];
-    throw new Error("Not implemented");
+    // El CHECK de la base rechaza un valor fuera de 1 a 30 aunque se saltee el dominio.
+    await this.prisma.user.update({ where: { id: userId }, data: { alertDaysBefore: days } });
   }
 }
 

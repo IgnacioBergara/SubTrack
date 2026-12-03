@@ -5,11 +5,11 @@ import type { Email, EmailSender } from "@/application/ports/email-sender";
  * desarrollo y para el portfolio; un proveedor real se enchufa con otro adaptador.
  */
 export class LogEmailSender implements EmailSender {
-  constructor(private readonly log: (line: string) => void = console.info) {}
+  // console.info se busca en cada envío, no al construir: así un spy puesto después lo ve.
+  constructor(private readonly log: (line: string) => void = (line) => console.info(line)) {}
 
   async send(email: Email): Promise<void> {
-    // Pendiente (RF-14)
-    void [this.log, email];
-    throw new Error("Not implemented");
+    // Una sola entrada por mail, así no se mezclan con otras líneas del log.
+    this.log(`[email] to=${email.to} subject=${email.subject}\n${email.text}`);
   }
 }

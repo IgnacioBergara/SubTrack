@@ -1,3 +1,4 @@
+import { makeGetAlertSettings, makeUpdateAlertSettings } from "@/application/alert-settings";
 import { makeChangeSubscriptionStatus } from "@/application/change-subscription-status";
 import { makeCreateCategory } from "@/application/create-category";
 import { makeCreateSubscription } from "@/application/create-subscription";
@@ -11,6 +12,7 @@ import { makeLogin } from "@/application/login";
 import { makeLogout } from "@/application/logout";
 import { makeRegisterUser } from "@/application/register-user";
 import { makeRenameCategory } from "@/application/rename-category";
+import { makeSendRenewalAlerts } from "@/application/send-renewal-alerts";
 import { makeUpdateSubscription } from "@/application/update-subscription";
 import Stripe from "stripe";
 import { makeHandleBillingWebhook } from "@/application/handle-billing-webhook";
@@ -18,8 +20,10 @@ import type { PaymentGateway } from "@/application/ports/payment-gateway";
 import { makeStartCheckout } from "@/application/start-checkout";
 import { BcryptPasswordHasher } from "./bcrypt-password-hasher";
 import { CryptoSessionTokens } from "./crypto-session-tokens";
+import { LogEmailSender } from "./log-email-sender";
 import { prisma } from "./prisma/client";
 import { PrismaCategoryRepository } from "./prisma-category-repository";
+import { PrismaRenewalAlertRepository } from "./prisma-renewal-alert-repository";
 import { PrismaSessionRepository } from "./prisma-session-repository";
 import { PrismaSubscriptionRepository } from "./prisma-subscription-repository";
 import { PrismaUserRepository } from "./prisma-user-repository";
@@ -37,6 +41,8 @@ const tokens = new CryptoSessionTokens();
 const clock = new SystemClock();
 const subscriptions = new PrismaSubscriptionRepository(prisma);
 const categories = new PrismaCategoryRepository(prisma);
+const alerts = new PrismaRenewalAlertRepository(prisma);
+const email = new LogEmailSender();
 
 /**
  * Stripe se arma recién en el primer uso: así el build y las rutas que no cobran no
@@ -99,3 +105,12 @@ export const deleteCategory = makeDeleteCategory({ categories });
 export const getExpenseDashboard = makeGetExpenseDashboard({ subscriptions, categories });
 export const startCheckout = makeStartCheckout({ users, payments });
 export const handleBillingWebhook = makeHandleBillingWebhook({ payments, users });
+export const sendRenewalAlerts = makeSendRenewalAlerts({
+  users,
+  subscriptions,
+  alerts,
+  email,
+  clock,
+});
+export const getAlertSettings = makeGetAlertSettings({ users });
+export const updateAlertSettings = makeUpdateAlertSettings({ users });

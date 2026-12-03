@@ -1,3 +1,5 @@
+import type { Plan } from "@/domain/plan-limit";
+import { validateAlertDaysBefore } from "@/domain/renewal-alert";
 import type { UserRepository } from "./ports/user-repository";
 
 /**
@@ -26,9 +28,7 @@ export type UpdateAlertSettingsResult =
 /** RF-14: la configuración de avisos del usuario autenticado. */
 export function makeGetAlertSettings({ users }: AlertSettingsDeps) {
   return async function getAlertSettings({ userId }: { userId: string }): Promise<AlertSettings> {
-    // Pendiente (RF-14)
-    void [users, userId];
-    throw new Error("Not implemented");
+    return toAlertSettings(await users.findAlertSettings(userId));
   };
 }
 
@@ -38,8 +38,14 @@ export function makeUpdateAlertSettings({ users }: AlertSettingsDeps) {
     userId,
     alertDaysBefore,
   }: UpdateAlertSettingsInput): Promise<UpdateAlertSettingsResult> {
-    // Pendiente (RF-14)
-    void [users, userId, alertDaysBefore];
-    throw new Error("Not implemented");
+    const validation = validateAlertDaysBefore(alertDaysBefore);
+    if (!validation.ok) return validation;
+
+    await users.updateAlertDaysBefore(userId, validation.days);
+    return { ok: true, settings: toAlertSettings(await users.findAlertSettings(userId)) };
   };
+}
+
+function toAlertSettings(stored: { plan: Plan; alertDaysBefore: number }): AlertSettings {
+  return { alertDaysBefore: stored.alertDaysBefore, alertsEnabled: stored.plan === "pro" };
 }

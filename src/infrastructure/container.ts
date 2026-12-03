@@ -4,6 +4,7 @@ import { makeCreateCategory } from "@/application/create-category";
 import { makeCreateSubscription } from "@/application/create-subscription";
 import { makeDeleteCategory } from "@/application/delete-category";
 import { makeDeleteSubscription } from "@/application/delete-subscription";
+import { makeExportSubscriptions } from "@/application/export-subscriptions";
 import { makeGetExpenseDashboard } from "@/application/get-expense-dashboard";
 import { makeGetSessionUser } from "@/application/get-session-user";
 import { makeListCategories } from "@/application/list-categories";
@@ -86,6 +87,7 @@ export const createSubscription = makeCreateSubscription({
   clock,
 });
 export const listSubscriptions = makeListSubscriptions({ subscriptions, clock });
+export const exportSubscriptions = makeExportSubscriptions({ subscriptions, categories, clock });
 export const updateSubscription = makeUpdateSubscription({
   subscriptions,
   categories,

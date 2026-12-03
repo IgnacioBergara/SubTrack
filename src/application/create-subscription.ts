@@ -1,10 +1,11 @@
 import { toIsoDate } from "@/domain/calendar-date";
+import type { CategoryAccessError } from "@/domain/plan-limit";
 import {
   type SubscriptionValidationError,
   validateSubscription,
 } from "@/domain/subscription-validation";
 import { canUseCategory } from "./category-ownership";
-import { checkUserPlanLimit } from "./plan-guard";
+import { checkUserCategoryAccess, checkUserPlanLimit } from "./plan-guard";
 import type { CategoryRepository } from "./ports/category-repository";
 import type { Clock } from "./ports/clock";
 import {
@@ -32,7 +33,9 @@ export type CreateSubscriptionResult =
   | { ok: true; subscription: SubscriptionView }
   | { ok: false; errors: (SubscriptionValidationError | "CATEGORY_NOT_FOUND")[] }
   /** RF-12: el plan Free ya tiene 5 activas (RN-07, RN-10). */
-  | { ok: false; error: "FREE_PLAN_LIMIT_REACHED" };
+  | { ok: false; error: "FREE_PLAN_LIMIT_REACHED" }
+  /** RF-12: asignar una categoría es del plan Pro. */
+  | { ok: false; error: CategoryAccessError };
 
 export interface CreateSubscriptionDeps {
   subscriptions: SubscriptionRepository;
@@ -56,6 +59,12 @@ export function makeCreateSubscription({
     // El límite va primero: con el cupo lleno no tiene sentido corregir el formulario.
     const limit = await checkUserPlanLimit({ users, subscriptions }, userId, "activate");
     if (!limit.ok) return { ok: false, error: "FREE_PLAN_LIMIT_REACHED" };
+
+    // RF-12: crear sin categoría está en todos los planes; asignar una, solo en Pro.
+    if (categoryId !== null) {
+      const access = await checkUserCategoryAccess(users, userId);
+      if (!access.ok) return access;
+    }
 
     // Todos los errores juntos: los de los campos y el de la categoría.
     const validation = validateSubscription(fields);

@@ -1,17 +1,24 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { makeCreateCategory } from "./create-category";
 import { InMemoryCategoryRepository } from "./testing/in-memory-category-repository";
+import { InMemoryUserRepository } from "./testing/in-memory-user-repository";
 
 const ANA = "user-ana";
 const BEA = "user-bea";
+const REQUIRES_PRO = { ok: false, error: "CATEGORIES_REQUIRE_PRO" };
 
 describe("createCategory (RF-10)", () => {
   let categories: InMemoryCategoryRepository;
+  let users: InMemoryUserRepository;
   let createCategory: ReturnType<typeof makeCreateCategory>;
 
   beforeEach(() => {
     categories = new InMemoryCategoryRepository();
-    createCategory = makeCreateCategory({ categories });
+    users = new InMemoryUserRepository();
+    // Las categorías son del plan Pro (RF-12): los dos son Pro salvo en los tests del plan Free.
+    users.setPlan(ANA, "pro");
+    users.setPlan(BEA, "pro");
+    createCategory = makeCreateCategory({ categories, users });
   });
 
   it("creates the category and returns it without the owner", async () => {
@@ -62,6 +69,21 @@ describe("createCategory (RF-10)", () => {
         ok: false,
         error: "NAME_TAKEN",
       });
+    });
+  });
+
+  describe("Free plan (RF-12)", () => {
+    beforeEach(() => {
+      users.setPlan(ANA, "free");
+    });
+
+    it("rejects the category and stores nothing", async () => {
+      expect(await createCategory({ userId: ANA, name: "Streaming" })).toEqual(REQUIRES_PRO);
+      expect(categories.all()).toEqual([]);
+    });
+
+    it("reports the plan before validating the name", async () => {
+      expect(await createCategory({ userId: ANA, name: " " })).toEqual(REQUIRES_PRO);
     });
   });
 

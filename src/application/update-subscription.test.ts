@@ -100,6 +100,8 @@ describe("updateSubscription (RF-08)", () => {
     let streamingId: string;
 
     beforeEach(async () => {
+      // Asignar categorías es del plan Pro (RF-12).
+      users.setPlan(ANA, "pro");
       streamingId = (await categories.create({ userId: ANA, name: "Streaming", nameKey: "s" })).id;
     });
 
@@ -174,6 +176,91 @@ describe("updateSubscription (RF-08)", () => {
       await expect(
         updateSubscription({ userId: ANA, id: netflixId, changes: { name: "Renamed" } }),
       ).rejects.toThrow("database unavailable");
+    });
+  });
+
+  describe("category on the Free plan (RF-12)", () => {
+    const REQUIRES_PRO = { ok: false, error: "CATEGORIES_REQUIRE_PRO" };
+    let streamingId: string;
+    let softwareId: string;
+
+    beforeEach(async () => {
+      streamingId = (await categories.create({ userId: ANA, name: "Streaming", nameKey: "s" })).id;
+      softwareId = (await categories.create({ userId: ANA, name: "Software", nameKey: "sw" })).id;
+    });
+
+    it("rejects assigning a category and leaves the subscription unchanged", async () => {
+      expect(
+        await updateSubscription({
+          userId: ANA,
+          id: netflixId,
+          changes: { categoryId: streamingId },
+        }),
+      ).toEqual(REQUIRES_PRO);
+      expect(subscriptions.all()).toEqual([{ id: netflixId, ...netflix }]);
+    });
+
+    it("rejects moving the subscription to another category", async () => {
+      await subscriptions.updateOwned(ANA, netflixId, { ...netflix, categoryId: streamingId });
+
+      expect(
+        await updateSubscription({
+          userId: ANA,
+          id: netflixId,
+          changes: { categoryId: softwareId },
+        }),
+      ).toEqual(REQUIRES_PRO);
+    });
+
+    it("reports the plan before validating the changes", async () => {
+      expect(
+        await updateSubscription({
+          userId: ANA,
+          id: netflixId,
+          changes: { categoryId: "cat-404", name: "" },
+        }),
+      ).toEqual(REQUIRES_PRO);
+    });
+
+    it("answers NOT_FOUND for another user's subscription first (RN-08)", async () => {
+      expect(
+        await updateSubscription({
+          userId: BEA,
+          id: netflixId,
+          changes: { categoryId: streamingId },
+        }),
+      ).toEqual(NOT_FOUND);
+    });
+
+    describe("after a downgrade", () => {
+      beforeEach(async () => {
+        await subscriptions.updateOwned(ANA, netflixId, { ...netflix, categoryId: streamingId });
+      });
+
+      it("still removes the category with null", async () => {
+        const result = await updateSubscription({
+          userId: ANA,
+          id: netflixId,
+          changes: { categoryId: null },
+        });
+
+        expect(result.ok).toBe(true);
+        expect(await subscriptions.findOwned(ANA, netflixId)).toMatchObject({ categoryId: null });
+      });
+
+      it("still edits other fields and keeps the category", async () => {
+        const result = await updateSubscription({
+          userId: ANA,
+          id: netflixId,
+          changes: { name: "Renamed", categoryId: streamingId },
+        });
+
+        expect(result.ok).toBe(true);
+        expect(await subscriptions.findOwned(ANA, netflixId)).toMatchObject({
+          name: "Renamed",
+          categoryId: streamingId,
+        });
+      });
     });
   });
 

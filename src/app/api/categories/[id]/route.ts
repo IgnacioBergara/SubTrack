@@ -1,5 +1,6 @@
 import { deleteCategory, renameCategory } from "@/infrastructure/container";
 import { authenticate, unauthenticated } from "../../authenticate";
+import { planLimitResponse } from "../../plan-limit-response";
 import { nameErrorStatus, readName } from "../read-name";
 
 /** Contexto que Next pasa a los handlers de una ruta dinámica. */
@@ -11,7 +12,8 @@ const NOT_FOUND = { errors: ["NOT_FOUND"] };
 
 /**
  * PATCH /api/categories/:id { name } (RF-10)
- * 200 { category } · 400 · 401 · 404 si no existe o es ajena · 409 { errors: ["NAME_TAKEN"] }
+ * 200 { category } · 400 · 401 · 403 { errors: ["CATEGORIES_REQUIRE_PRO"], upgrade } en Free
+ * · 404 si no existe o es ajena · 409 { errors: ["NAME_TAKEN"] }
  */
 export async function PATCH(request: Request, { params }: RouteContext): Promise<Response> {
   const userId = await authenticate(request);
@@ -25,6 +27,7 @@ export async function PATCH(request: Request, { params }: RouteContext): Promise
 
   if (result.ok) return Response.json({ category: result.category });
   if (result.error === "NOT_FOUND") return Response.json(NOT_FOUND, { status: 404 });
+  if (result.error === "CATEGORIES_REQUIRE_PRO") return planLimitResponse(result.error);
   return Response.json({ errors: [result.error] }, { status: nameErrorStatus(result.error) });
 }
 

@@ -70,6 +70,18 @@ export class PrismaUserRepository implements UserRepository {
     });
     return rows.map(({ id, ...recipient }) => ({ userId: id, ...recipient }));
   }
+
+  async findAlertSettings(userId: string): Promise<{ plan: Plan; alertDaysBefore: number }> {
+    // Pendiente (RF-14)
+    void userId;
+    throw new Error("Not implemented");
+  }
+
+  async updateAlertDaysBefore(userId: string, days: number): Promise<void> {
+    // Pendiente (RF-14)
+    void [userId, days];
+    throw new Error("Not implemented");
+  }
 }
 
 function isUniqueViolation(error: unknown): boolean {

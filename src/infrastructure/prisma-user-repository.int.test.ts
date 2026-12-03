@@ -124,6 +124,31 @@ describe("PrismaUserRepository", () => {
     });
   });
 
+  describe("alert settings (RF-14, RN-09)", () => {
+    let id: string;
+
+    beforeEach(async () => {
+      ({ id } = await users.create({ email: "ana@example.com", passwordHash: "hash-1" }));
+    });
+
+    it("returns the plan and the default N of a new account", async () => {
+      expect(await users.findAlertSettings(id)).toEqual({ plan: "free", alertDaysBefore: 3 });
+    });
+
+    it("stores a new N", async () => {
+      await prisma.user.update({ where: { id }, data: { plan: "pro" } });
+
+      await users.updateAlertDaysBefore(id, 10);
+
+      expect(await users.findAlertSettings(id)).toEqual({ plan: "pro", alertDaysBefore: 10 });
+    });
+
+    it.each([0, 31])("lets the database reject an N of %i", async (days) => {
+      await expect(users.updateAlertDaysBefore(id, days)).rejects.toThrow();
+      expect(await users.findAlertSettings(id)).toMatchObject({ alertDaysBefore: 3 });
+    });
+  });
+
   describe("create", () => {
     it("persists the user and returns it with a generated id", async () => {
       const user = await users.create({ email: "ana@example.com", passwordHash: "hash-1" });

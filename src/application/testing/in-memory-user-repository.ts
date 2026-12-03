@@ -58,6 +58,17 @@ export class InMemoryUserRepository implements UserRepository {
       }));
   }
 
+  async findAlertSettings(userId: string): Promise<{ plan: Plan; alertDaysBefore: number }> {
+    return {
+      plan: await this.findPlan(userId),
+      alertDaysBefore: this.alertDaysBefore.get(userId) ?? DEFAULT_ALERT_DAYS_BEFORE,
+    };
+  }
+
+  async updateAlertDaysBefore(userId: string, days: number): Promise<void> {
+    this.alertDaysBefore.set(userId, days);
+  }
+
   /** Solo para preparar tests: cambia el N de un usuario. */
   setAlertDaysBefore(userId: string, days: number): void {
     this.alertDaysBefore.set(userId, days);

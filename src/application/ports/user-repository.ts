@@ -20,6 +20,10 @@ export interface UserRepository {
   changePlanIfNewer(userId: string, plan: Plan, occurredAt: Date): Promise<PlanChangeOutcome>;
   /** RF-14: los usuarios Pro, que son los que reciben avisos, con su email y su N (RN-09). */
   findAlertRecipients(): Promise<AlertRecipient[]>;
+  /** RF-14: el plan y el N del usuario, para mostrar su configuración de avisos. */
+  findAlertSettings(userId: string): Promise<{ plan: Plan; alertDaysBefore: number }>;
+  /** RN-09: guarda un N ya validado por el dominio. */
+  updateAlertDaysBefore(userId: string, days: number): Promise<void>;
 }
 
 /** RF-14: a quién avisar y con cuántos días de anticipación. */

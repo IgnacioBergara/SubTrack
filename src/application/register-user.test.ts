@@ -73,6 +73,8 @@ describe("registerUser", () => {
         findPlan: async () => "free",
         changePlanIfNewer: async () => "not_found",
         findAlertRecipients: async () => [],
+        findAlertSettings: async () => ({ plan: "free", alertDaysBefore: 3 }),
+        updateAlertDaysBefore: async () => {},
       };
       const register = makeRegisterUser({ users: racingUsers, hasher });
 
@@ -90,6 +92,8 @@ describe("registerUser", () => {
         findPlan: async () => "free",
         changePlanIfNewer: async () => "not_found",
         findAlertRecipients: async () => [],
+        findAlertSettings: async () => ({ plan: "free", alertDaysBefore: 3 }),
+        updateAlertDaysBefore: async () => {},
       };
       const register = makeRegisterUser({ users: brokenUsers, hasher });
 

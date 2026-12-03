@@ -23,6 +23,12 @@ export class PrismaUserRepository implements UserRepository {
     return this.prisma.user.findUnique({ where: { email }, select: USER_FIELDS });
   }
 
+  async findById(userId: string): Promise<User | null> {
+    // Pendiente (RF-16)
+    void userId;
+    throw new Error("Not implemented");
+  }
+
   async create(data: NewUser): Promise<User> {
     try {
       return await this.prisma.user.create({ data, select: USER_FIELDS });
@@ -91,6 +97,12 @@ export class PrismaUserRepository implements UserRepository {
   async updateAlertDaysBefore(userId: string, days: number): Promise<void> {
     // El CHECK de la base rechaza un valor fuera de 1 a 30 aunque se saltee el dominio.
     await this.prisma.user.update({ where: { id: userId }, data: { alertDaysBefore: days } });
+  }
+
+  async delete(userId: string): Promise<void> {
+    // Pendiente (RF-16)
+    void userId;
+    throw new Error("Not implemented");
   }
 }
 

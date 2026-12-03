@@ -41,4 +41,9 @@ export interface PaymentGateway {
   createCheckout(request: CheckoutRequest): Promise<CheckoutSession>;
   /** Verifica la firma de un webhook y traduce su evento. */
   parseWebhook(payload: string, signature: string): WebhookParseResult;
+  /**
+   * RF-16: cancela ya (sin esperar al fin del período) una suscripción de la pasarela.
+   * Si la pasarela ya no la tiene, no hace nada: se puede repetir sin error.
+   */
+  cancelSubscription(gatewaySubscriptionId: string): Promise<void>;
 }

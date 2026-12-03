@@ -52,6 +52,12 @@ export class StripePaymentGateway implements PaymentGateway {
     }
     return { ok: true, event: toBillingEvent(event) };
   }
+
+  async cancelSubscription(gatewaySubscriptionId: string): Promise<void> {
+    // Pendiente (RF-16)
+    void gatewaySubscriptionId;
+    throw new Error("Not implemented");
+  }
 }
 
 /**

@@ -26,6 +26,10 @@ export class InMemoryUserRepository implements UserRepository {
     return [...this.users.values()].find((user) => user.email === email) ?? null;
   }
 
+  async findById(userId: string): Promise<User | null> {
+    return this.users.get(userId) ?? null;
+  }
+
   async create(data: NewUser): Promise<User> {
     if (await this.findByEmail(data.email)) throw new EmailAlreadyTakenError(data.email);
     const user: User = { id: `user-${this.nextId++}`, ...data };
@@ -75,6 +79,15 @@ export class InMemoryUserRepository implements UserRepository {
 
   async updateAlertDaysBefore(userId: string, days: number): Promise<void> {
     this.alertDaysBefore.set(userId, days);
+  }
+
+  async delete(userId: string): Promise<void> {
+    // Lo demás del usuario vive en otros dobles; el borrado en cascada se prueba contra la base.
+    this.users.delete(userId);
+    this.plans.delete(userId);
+    this.planChangedAt.delete(userId);
+    this.gatewaySubscriptions.delete(userId);
+    this.alertDaysBefore.delete(userId);
   }
 
   /** Solo para preparar tests: cambia el N de un usuario. */

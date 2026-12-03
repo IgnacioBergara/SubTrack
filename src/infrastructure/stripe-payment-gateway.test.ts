@@ -19,9 +19,9 @@ interface SentRequest {
 
 /**
  * Stripe con un fetch falso: nada sale a la red. Cada pedido queda en `sent`
- * y todos reciben `response` como cuerpo.
+ * y todos reciben `response` como cuerpo, con el código `status`.
  */
-function stripeAnswering(response: object, sent: SentRequest[]): Stripe {
+function stripeAnswering(response: object, sent: SentRequest[], status = 200): Stripe {
   const fakeFetch: typeof fetch = async (input, init) => {
     sent.push({
       method: init?.method,
@@ -29,7 +29,7 @@ function stripeAnswering(response: object, sent: SentRequest[]): Stripe {
       body: new URLSearchParams(String(init?.body ?? "")),
     });
     return new Response(JSON.stringify(response), {
-      status: 200,
+      status,
       headers: { "Content-Type": "application/json" },
     });
   };
@@ -98,6 +98,52 @@ describe("StripePaymentGateway (RF-13)", () => {
       const broken = gatewayAnswering({ id: "cs_test_2", object: "checkout.session", url: null });
 
       await expect(broken.createCheckout({ userId: "user-ana" })).rejects.toThrow();
+    });
+  });
+
+  describe("cancelSubscription (RF-16)", () => {
+    let sent: SentRequest[];
+
+    function gatewayAnswering(response: object, status = 200) {
+      return new StripePaymentGateway(stripeAnswering(response, sent, status), CONFIG);
+    }
+
+    /** Cuerpo de error con la forma de la API de Stripe. */
+    function stripeError(type: string, code?: string) {
+      return { error: { type, code, message: "Stripe test error" } };
+    }
+
+    beforeEach(() => {
+      sent = [];
+    });
+
+    it("cancels the subscription right away", async () => {
+      const gateway = gatewayAnswering({
+        id: "sub_test_1",
+        object: "subscription",
+        status: "canceled",
+      });
+
+      await gateway.cancelSubscription("sub_test_1");
+
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.method).toBe("DELETE");
+      expect(sent[0]?.url).toContain("/v1/subscriptions/sub_test_1");
+    });
+
+    it("does nothing when Stripe no longer has the subscription", async () => {
+      const gateway = gatewayAnswering(
+        stripeError("invalid_request_error", "resource_missing"),
+        404,
+      );
+
+      await expect(gateway.cancelSubscription("sub_gone")).resolves.toBeUndefined();
+    });
+
+    it("throws on any other Stripe error", async () => {
+      const gateway = gatewayAnswering(stripeError("api_error"), 500);
+
+      await expect(gateway.cancelSubscription("sub_test_1")).rejects.toThrow();
     });
   });
 

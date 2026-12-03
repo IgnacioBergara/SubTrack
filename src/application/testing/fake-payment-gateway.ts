@@ -20,6 +20,10 @@ type SerializedBillingEvent = BillingEvent extends infer Event
 export class FakePaymentGateway implements PaymentGateway {
   static readonly VALID_SIGNATURE = "valid-signature";
   readonly requests: CheckoutRequest[] = [];
+  /** RF-16: ids de las suscripciones canceladas, en orden. */
+  readonly cancelledSubscriptions: string[] = [];
+  /** RF-16: con true, cancelar falla como si la pasarela no respondiera. */
+  failCancellations = false;
 
   async createCheckout(request: CheckoutRequest): Promise<CheckoutSession> {
     this.requests.push(request);
@@ -35,5 +39,10 @@ export class FakePaymentGateway implements PaymentGateway {
       ok: true,
       event: event && { ...event, occurredAt: new Date(event.occurredAt) },
     };
+  }
+
+  async cancelSubscription(gatewaySubscriptionId: string): Promise<void> {
+    if (this.failCancellations) throw new Error(`Cannot cancel ${gatewaySubscriptionId}`);
+    this.cancelledSubscriptions.push(gatewaySubscriptionId);
   }
 }

@@ -175,6 +175,97 @@ describe("PrismaUserRepository", () => {
     });
   });
 
+  describe("findById (RF-16)", () => {
+    it("returns the stored user", async () => {
+      const created = await users.create({ email: "ana@example.com", passwordHash: "hash-1" });
+
+      expect(await users.findById(created.id)).toEqual({
+        id: created.id,
+        email: "ana@example.com",
+        passwordHash: "hash-1",
+      });
+    });
+
+    it("returns null when the user does not exist", async () => {
+      expect(await users.findById("user-404")).toBeNull();
+    });
+  });
+
+  describe("delete (RF-16)", () => {
+    /** Un usuario con una sesión, una categoría, una suscripción en ella y un aviso enviado. */
+    async function userWithData(email: string): Promise<string> {
+      const { id: userId } = await users.create({ email, passwordHash: "hash-1" });
+      await prisma.session.create({
+        data: { userId, tokenHash: `token-${email}`, expiresAt: new Date("2099-12-31") },
+      });
+      const category = await prisma.category.create({
+        data: { userId, name: "Streaming", nameKey: "streaming" },
+      });
+      const subscription = await prisma.subscription.create({
+        data: {
+          userId,
+          name: "Netflix",
+          amountCents: 1099,
+          currency: "USD",
+          cycle: "monthly",
+          startDate: new Date("2026-01-15"),
+          categoryId: category.id,
+        },
+      });
+      await prisma.renewalAlert.create({
+        data: {
+          subscriptionId: subscription.id,
+          renewalDate: new Date("2026-12-15"),
+          claimedAt: new Date("2026-12-12T09:00:00.000Z"),
+        },
+      });
+      return userId;
+    }
+
+    async function rowsOf(userId: string) {
+      const [sessions, categories, subscriptions, alerts] = await Promise.all([
+        prisma.session.count({ where: { userId } }),
+        prisma.category.count({ where: { userId } }),
+        prisma.subscription.count({ where: { userId } }),
+        prisma.renewalAlert.count({ where: { subscription: { userId } } }),
+      ]);
+      return { sessions, categories, subscriptions, alerts };
+    }
+
+    it("deletes the user with its sessions, categories, subscriptions and alerts", async () => {
+      const anaId = await userWithData("ana@example.com");
+
+      await users.delete(anaId);
+
+      expect(await users.findById(anaId)).toBeNull();
+      expect(await rowsOf(anaId)).toEqual({
+        sessions: 0,
+        categories: 0,
+        subscriptions: 0,
+        alerts: 0,
+      });
+    });
+
+    it("leaves the data of other users untouched", async () => {
+      const anaId = await userWithData("ana@example.com");
+      const betoId = await userWithData("beto@example.com");
+
+      await users.delete(anaId);
+
+      expect(await users.findById(betoId)).not.toBeNull();
+      expect(await rowsOf(betoId)).toEqual({
+        sessions: 1,
+        categories: 1,
+        subscriptions: 1,
+        alerts: 1,
+      });
+    });
+
+    it("does nothing when the user no longer exists", async () => {
+      await expect(users.delete("user-404")).resolves.toBeUndefined();
+    });
+  });
+
   describe("create", () => {
     it("persists the user and returns it with a generated id", async () => {
       const user = await users.create({ email: "ana@example.com", passwordHash: "hash-1" });

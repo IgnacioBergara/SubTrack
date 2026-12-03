@@ -67,6 +67,7 @@ describe("registerUser", () => {
       // findByEmail no lo ve, pero el índice único de la base rechaza el insert.
       const racingUsers: UserRepository = {
         findByEmail: async () => null,
+        findById: async () => null,
         create: async ({ email }) => {
           throw new EmailAlreadyTakenError(email);
         },
@@ -76,6 +77,7 @@ describe("registerUser", () => {
         findGatewaySubscriptionId: async () => null,
         findAlertSettings: async () => ({ plan: "free", alertDaysBefore: 3 }),
         updateAlertDaysBefore: async () => {},
+        delete: async () => {},
       };
       const register = makeRegisterUser({ users: racingUsers, hasher });
 
@@ -87,6 +89,7 @@ describe("registerUser", () => {
     it("rethrows unexpected repository errors", async () => {
       const brokenUsers: UserRepository = {
         findByEmail: async () => null,
+        findById: async () => null,
         create: async () => {
           throw new Error("connection lost");
         },
@@ -96,6 +99,7 @@ describe("registerUser", () => {
         findGatewaySubscriptionId: async () => null,
         findAlertSettings: async () => ({ plan: "free", alertDaysBefore: 3 }),
         updateAlertDaysBefore: async () => {},
+        delete: async () => {},
       };
       const register = makeRegisterUser({ users: brokenUsers, hasher });
 

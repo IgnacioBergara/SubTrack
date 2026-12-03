@@ -67,6 +67,8 @@ function stripePayments(): StripePaymentGateway {
 const payments: PaymentGateway = {
   createCheckout: (request) => stripePayments().createCheckout(request),
   parseWebhook: (payload, signature) => stripePayments().parseWebhook(payload, signature),
+  cancelSubscription: (gatewaySubscriptionId) =>
+    stripePayments().cancelSubscription(gatewaySubscriptionId),
 };
 
 /** RNF-04: los secretos vienen solo de variables de entorno. */

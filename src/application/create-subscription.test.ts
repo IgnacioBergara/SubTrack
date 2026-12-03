@@ -114,6 +114,9 @@ describe("createSubscription", () => {
     let streamingId: string;
 
     beforeEach(async () => {
+      // Asignar categorías es del plan Pro (RF-12).
+      users.setPlan("user-1", "pro");
+      users.setPlan("user-2", "pro");
       streamingId = (
         await categories.create({ userId: "user-1", name: "Streaming", nameKey: "streaming" })
       ).id;
@@ -166,6 +169,34 @@ describe("createSubscription", () => {
       };
 
       await expect(createSubscription(netflix)).rejects.toThrow("database unavailable");
+    });
+  });
+
+  describe("category on the Free plan (RF-12)", () => {
+    const REQUIRES_PRO = { ok: false, error: "CATEGORIES_REQUIRE_PRO" };
+    let streamingId: string;
+
+    beforeEach(async () => {
+      streamingId = (
+        await categories.create({ userId: "user-1", name: "Streaming", nameKey: "streaming" })
+      ).id;
+    });
+
+    it("rejects a subscription with a category and stores nothing", async () => {
+      expect(await createSubscription({ ...netflix, categoryId: streamingId })).toEqual(
+        REQUIRES_PRO,
+      );
+      expect(subscriptions.all()).toEqual([]);
+    });
+
+    it("reports the plan before validating the fields or the category", async () => {
+      expect(await createSubscription({ ...netflix, name: "", categoryId: "cat-404" })).toEqual(
+        REQUIRES_PRO,
+      );
+    });
+
+    it("still creates a subscription without a category", async () => {
+      expect((await createSubscription({ ...netflix, categoryId: null })).ok).toBe(true);
     });
   });
 

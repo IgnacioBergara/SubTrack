@@ -27,7 +27,7 @@ export async function GET(request: Request): Promise<Response> {
 /**
  * POST /api/subscriptions (RF-06)
  * 201 { subscription } · 400 { errors } · 401 { errors: ["UNAUTHENTICATED"] }
- * · 403 { errors: ["FREE_PLAN_LIMIT_REACHED"], upgrade } (RF-12)
+ * · 403 { errors: ["FREE_PLAN_LIMIT_REACHED" | "CATEGORIES_REQUIRE_PRO"], upgrade } (RF-12)
  */
 export async function POST(request: Request): Promise<Response> {
   const userId = await authenticate(request);

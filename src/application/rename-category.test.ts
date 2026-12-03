@@ -1,19 +1,26 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { makeRenameCategory } from "./rename-category";
 import { InMemoryCategoryRepository } from "./testing/in-memory-category-repository";
+import { InMemoryUserRepository } from "./testing/in-memory-user-repository";
 
 const ANA = "user-ana";
 const BEA = "user-bea";
 const NOT_FOUND = { ok: false, error: "NOT_FOUND" };
+const REQUIRES_PRO = { ok: false, error: "CATEGORIES_REQUIRE_PRO" };
 
 describe("renameCategory (RF-10)", () => {
   let categories: InMemoryCategoryRepository;
+  let users: InMemoryUserRepository;
   let renameCategory: ReturnType<typeof makeRenameCategory>;
   let streamingId: string;
 
   beforeEach(async () => {
     categories = new InMemoryCategoryRepository();
-    renameCategory = makeRenameCategory({ categories });
+    users = new InMemoryUserRepository();
+    // Las categorías son del plan Pro (RF-12): los dos son Pro salvo en los tests del plan Free.
+    users.setPlan(ANA, "pro");
+    users.setPlan(BEA, "pro");
+    renameCategory = makeRenameCategory({ categories, users });
     streamingId = (
       await categories.create({ userId: ANA, name: "Streaming", nameKey: "streaming" })
     ).id;
@@ -97,6 +104,32 @@ describe("renameCategory (RF-10)", () => {
       categories.renameOwned = async () => null;
 
       expect(await renameCategory({ userId: ANA, id: streamingId, name: "Late" })).toEqual(
+        NOT_FOUND,
+      );
+    });
+  });
+
+  describe("Free plan (RF-12)", () => {
+    beforeEach(() => {
+      users.setPlan(ANA, "free");
+      users.setPlan(BEA, "free");
+    });
+
+    it("rejects the rename and keeps the old name", async () => {
+      expect(await renameCategory({ userId: ANA, id: streamingId, name: "Video" })).toEqual(
+        REQUIRES_PRO,
+      );
+      expect(await categories.findOwned(ANA, streamingId)).toMatchObject({ name: "Streaming" });
+    });
+
+    it("reports the plan before validating the name", async () => {
+      expect(await renameCategory({ userId: ANA, id: streamingId, name: " " })).toEqual(
+        REQUIRES_PRO,
+      );
+    });
+
+    it("still answers NOT_FOUND for another user's category (RN-08)", async () => {
+      expect(await renameCategory({ userId: BEA, id: streamingId, name: "Video" })).toEqual(
         NOT_FOUND,
       );
     });

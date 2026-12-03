@@ -139,6 +139,11 @@ describe("PATCH /api/subscriptions/:id", () => {
   });
 
   describe("category (RF-10)", () => {
+    // Asignar categorías es del plan Pro (RF-12).
+    beforeEach(async () => {
+      await prisma.user.update({ where: { id: anaId }, data: { plan: "pro" } });
+    });
+
     it("assigns one of the user's categories and removes it with null", async () => {
       const video = await prisma.category.create({
         data: { userId: anaId, name: "Video", nameKey: "video" },
@@ -273,6 +278,21 @@ describe("PATCH /api/subscriptions/:id on the Free plan (RF-12, RN-10)", () => {
       upgrade: { plan: "pro", message: expect.stringMatching(/solo lectura.*Pro/s) },
     });
     expect(await stored()).toMatchObject({ name: "Netflix" });
+  });
+
+  it("responds 403 CATEGORIES_REQUIRE_PRO when assigning a category and changes nothing", async () => {
+    const video = await prisma.category.create({
+      data: { userId: anaId, name: "Video", nameKey: "video" },
+    });
+
+    const response = await patch(netflixId, { categoryId: video.id });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      errors: ["CATEGORIES_REQUIRE_PRO"],
+      upgrade: { plan: "pro", message: expect.stringMatching(/categorías.*Pro/s) },
+    });
+    expect(await stored()).toMatchObject({ categoryId: null });
   });
 
   it("responds 200 again once the user is back at 5 active", async () => {

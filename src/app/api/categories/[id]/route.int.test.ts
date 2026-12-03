@@ -57,7 +57,10 @@ async function stored() {
 beforeEach(async () => {
   // Borrar los usuarios arrastra sus sesiones, suscripciones y categorías.
   await prisma.user.deleteMany();
-  anaId = (await prisma.user.create({ data: { email: "ana@example.com", passwordHash: "h" } })).id;
+  // Las categorías son del plan Pro (RF-12): Ana es Pro salvo en los tests del plan Free.
+  anaId = (
+    await prisma.user.create({ data: { email: "ana@example.com", passwordHash: "h", plan: "pro" } })
+  ).id;
   const bea = await prisma.user.create({ data: { email: "bea@example.com", passwordHash: "h" } });
   anaCookie = await openSession(anaId);
   beaCookie = await openSession(bea.id);
@@ -123,6 +126,30 @@ describe("PATCH /api/categories/:id (RF-10)", () => {
     const response = await rename(streamingId, { name: "Anonymous" }, null);
 
     expect(response.status).toBe(401);
+  });
+});
+
+describe("categories on the Free plan (RF-12)", () => {
+  beforeEach(async () => {
+    await prisma.user.update({ where: { id: anaId }, data: { plan: "free" } });
+  });
+
+  it("PATCH responds 403 CATEGORIES_REQUIRE_PRO and keeps the name", async () => {
+    const response = await rename(streamingId, { name: "Video y TV" });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      errors: ["CATEGORIES_REQUIRE_PRO"],
+      upgrade: { plan: "pro", message: expect.stringMatching(/categorías.*Pro/s) },
+    });
+    expect(await stored()).toMatchObject({ name: "Streaming" });
+  });
+
+  it("DELETE still responds 204, so a downgraded user can clean up", async () => {
+    const response = await remove(streamingId);
+
+    expect(response.status).toBe(204);
+    expect(await stored()).toBeNull();
   });
 });
 

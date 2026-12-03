@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkPlanLimit, FREE_PLAN_ACTIVE_LIMIT } from "./plan-limit";
+import { checkCategoryAccess, checkPlanLimit, FREE_PLAN_ACTIVE_LIMIT } from "./plan-limit";
 
 const ALLOWED = { ok: true };
 
@@ -55,5 +55,15 @@ describe("checkPlanLimit (RF-12)", () => {
     ] as const)("allows it with %i active subscriptions (%s)", (activeCount, action) => {
       expect(checkPlanLimit("pro", activeCount, action)).toEqual(ALLOWED);
     });
+  });
+});
+
+describe("checkCategoryAccess (RF-12)", () => {
+  it("keeps categories out of the Free plan", () => {
+    expect(checkCategoryAccess("free")).toEqual({ ok: false, error: "CATEGORIES_REQUIRE_PRO" });
+  });
+
+  it("includes categories in the Pro plan", () => {
+    expect(checkCategoryAccess("pro")).toEqual(ALLOWED);
   });
 });

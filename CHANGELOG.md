@@ -3,6 +3,25 @@
 Todos los cambios relevantes de SubTrack se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [0.6.0] - 2026-12-03
+
+Avisos de renovación por email para el plan Pro, y categorías como función de Pro.
+
+### Added
+
+- Avisos de renovación: cada usuario Pro recibe un email por cada suscripción activa a la que le faltan N días o menos para renovar. Las pausadas y canceladas no generan avisos (RF-14, RN-09, RN-06).
+- Cada renovación se avisa una sola vez, aunque el proceso corra varias veces el mismo día o los días siguientes. Si un envío falla, la próxima corrida lo reintenta (RN-09).
+- `POST /api/jobs/renewal-alerts`: corre el proceso de avisos y responde `{ sent, failed }`. Lo dispara un cron con `Authorization: Bearer <CRON_SECRET>`; sin el secreto responde 401 `UNAUTHORIZED` (RF-14, RNF-04).
+- `GET` y `PATCH /api/account/alerts`: leer y cambiar N, de 1 a 30 días (3 por defecto). `alertsEnabled` indica si al usuario le llegan avisos, es decir, si es Pro. Un N inválido responde 400 `ALERT_DAYS_INVALID` (RN-09).
+- El envío de email está detrás de la interfaz `EmailSender`. Por ahora el adaptador escribe cada mail en el log (RF-14).
+- Variable de entorno `CRON_SECRET`, documentada en `.env.example`.
+- Migración `add_renewal_alerts`: columna `users.alert_days_before`, con un `CHECK` de 1 a 30, y tabla `renewal_alerts`, única por suscripción y fecha de renovación.
+- ADR 0010 (avisos de renovación).
+
+### Changed
+
+- Las categorías son parte del plan Pro. En Free, crear o renombrar una categoría, crear una suscripción con categoría y asignarle o cambiarle la categoría a una suscripción responden 403 `CATEGORIES_REQUIRE_PRO`, con la misma información de upgrade que el límite de suscripciones. Listar y borrar categorías, sacarle la categoría a una suscripción y editarla sin cambiarla siguen disponibles, para que quien deja Pro conserve sus datos (RF-12, RF-10).
+
 ## [0.5.0] - 2026-12-03
 
 Planes Free y Pro: el plan Free limita las suscripciones activas y el upgrade a Pro se paga con Stripe en modo test.

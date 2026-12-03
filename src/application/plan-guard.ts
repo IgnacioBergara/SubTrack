@@ -1,4 +1,10 @@
-import { checkPlanLimit, type PlanGuardedAction, type PlanLimitResult } from "@/domain/plan-limit";
+import {
+  type CategoryAccessResult,
+  checkCategoryAccess,
+  checkPlanLimit,
+  type PlanGuardedAction,
+  type PlanLimitResult,
+} from "@/domain/plan-limit";
 import type { SubscriptionRepository } from "./ports/subscription-repository";
 import type { UserRepository } from "./ports/user-repository";
 
@@ -21,4 +27,12 @@ export async function checkUserPlanLimit(
     subscriptions.findByUser(userId, { status: "active" }),
   ]);
   return checkPlanLimit(plan, active.length, action);
+}
+
+/** RF-12: busca el plan del usuario y le pregunta al dominio si incluye categorías. */
+export async function checkUserCategoryAccess(
+  users: UserRepository,
+  userId: string,
+): Promise<CategoryAccessResult> {
+  return checkCategoryAccess(await users.findPlan(userId));
 }

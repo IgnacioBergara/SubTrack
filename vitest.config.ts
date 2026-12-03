@@ -32,6 +32,8 @@ export default defineConfig({
             STRIPE_WEBHOOK_SECRET: "whsec_test_subtrack",
             STRIPE_PRICE_ID: "price_pro_test",
             APP_URL: "http://localhost:3000",
+            // Secreto de prueba del cron de avisos (RF-14).
+            CRON_SECRET: "cron_test_subtrack",
           },
           // Comparten la misma base: un solo proceso, un archivo a la vez, para que no se pisen.
           pool: "forks",

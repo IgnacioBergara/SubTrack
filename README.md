@@ -11,7 +11,7 @@ SaaS para registrar suscripciones (streaming, software, hosting, gimnasio), ver 
 | v0.3    | CRUD de suscripciones                                       | ✅ Publicada |
 | v0.4    | Categorías y panel de gastos                                | ✅ Publicada |
 | v0.5    | Planes Free/Pro y pagos con Stripe (modo test)              | ✅ Publicada |
-| v0.6    | Avisos de renovación                                        | Pendiente    |
+| v0.6    | Avisos de renovación y categorías en Pro                    | ✅ Publicada |
 | v1.0    | Exportar CSV y eliminar cuenta                              | Pendiente    |
 
 Detalle en el [CHANGELOG](CHANGELOG.md).
@@ -35,12 +35,13 @@ src/
 │   ├── subscription-status.ts      Transiciones de estado (RF-09, RN-06)
 │   ├── category.ts                 Nombre de categoría y su clave de comparación (RF-10)
 │   ├── expense-summary.ts          Totales por moneda y desglose por categoría (RF-11)
-│   ├── plan-limit.ts               Límite de suscripciones activas del plan Free (RN-07, RN-10)
+│   ├── plan-limit.ts               Límite del plan Free y categorías en Pro (RN-07, RN-10, RF-12)
+│   ├── renewal-alert.ts            Cuándo avisar una renovación y validación de N (RN-09)
 │   └── registration-validation.ts  Email y contraseña al registrarse (RF-04)
-├── application/     Casos de uso (cuentas, suscripciones, categorías, panel y pagos) y sus ports.
-│   ├── ports/                      Interfaces: repositorios, hasher, tokens, reloj, pasarela de pago
+├── application/     Casos de uso (cuentas, suscripciones, categorías, panel, pagos y avisos) y sus ports.
+│   ├── ports/                      Interfaces: repositorios, hasher, tokens, reloj, pagos y email
 │   └── testing/                    Dobles en memoria para los tests unitarios
-├── infrastructure/  Adaptadores: Prisma, bcrypt, node:crypto, Stripe, reloj del sistema.
+├── infrastructure/  Adaptadores: Prisma, bcrypt, node:crypto, Stripe, email al log, reloj.
 │   └── container.ts                Composition root: conecta casos de uso y adaptadores
 └── app/             Next.js: UI y route handlers en api/
 ```
@@ -62,12 +63,15 @@ src/
 | `DELETE /api/subscriptions/:id`              | 204 · 401 · 404                                             |
 | `POST /api/subscriptions/:id/status`         | 200 `{ subscription }` · 400 · 401 · 403 · 404 · 409        |
 | `GET /api/categories`                        | 200 `{ categories }` por nombre · 401                       |
-| `POST /api/categories`                       | 201 `{ category }` · 400 · 401 · 409 `NAME_TAKEN`           |
-| `PATCH /api/categories/:id`                  | 200 `{ category }` · 400 · 401 · 404 · 409 `NAME_TAKEN`     |
+| `POST /api/categories`                       | 201 `{ category }` · 400 · 401 · 403 · 409 `NAME_TAKEN`     |
+| `PATCH /api/categories/:id`                  | 200 `{ category }` · 400 · 401 · 403 · 404 · 409            |
 | `DELETE /api/categories/:id`                 | 204 · 401 · 404 · 409 `CATEGORY_IN_USE`                     |
 | `GET /api/dashboard`                         | 200 `{ currencies }` · 401                                  |
 | `POST /api/billing/checkout`                 | 200 `{ url }` · 401 · 409 `ALREADY_PRO`                     |
 | `POST /api/billing/webhook`                  | 200 `{ received }` · 400 `INVALID_SIGNATURE`                |
+| `GET /api/account/alerts`                    | 200 `{ alertDaysBefore, alertsEnabled }` · 401              |
+| `PATCH /api/account/alerts`                  | 200 `{ alertDaysBefore, alertsEnabled }` · 400 · 401        |
+| `POST /api/jobs/renewal-alerts`              | 200 `{ sent, failed }` · 401 `UNAUTHORIZED`                 |
 
 - La sesión viaja en la cookie `subtrack_session` (`HttpOnly`, `Secure`, `SameSite=Lax`), y en la base se guarda solo el hash del token.
 - El usuario sale siempre de la sesión. Una suscripción o categoría ajena responde el mismo 404 que una inexistente ([ADR 0007](docs/adr/0007-aislamiento-por-usuario.md)).
@@ -75,6 +79,8 @@ src/
 - El panel devuelve un bloque por moneda, sin convertir importes, con el total mensual, el anual y el desglose por categoría de las suscripciones activas ([ADR 0008](docs/adr/0008-totales-del-panel-de-gastos.md)).
 - El plan Free permite hasta 5 suscripciones activas. Crear o reanudar con 5 activas responde 403 `FREE_PLAN_LIMIT_REACHED`. Con más de 5, por ejemplo después de dejar Pro, editar responde 403 `FREE_PLAN_READ_ONLY`. Borrar, pausar y cancelar siempre se permiten. Los 403 traen `upgrade: { plan: "pro", message }`.
 - El checkout devuelve la URL de Stripe, pero el plan solo cambia con el webhook firmado: `checkout.session.completed` activa Pro y `customer.subscription.deleted` lo baja a Free. Un evento repetido o atrasado no tiene efecto ([ADR 0009](docs/adr/0009-limite-free-y-pagos-con-stripe.md)).
+- Las categorías son de Pro: en Free, crear, renombrar o asignar una categoría responde 403 `CATEGORIES_REQUIRE_PRO`. Listar y borrar categorías, sacarle la categoría a una suscripción y editarla sin cambiarla siguen disponibles.
+- Cada usuario Pro recibe un email por renovación cuando faltan N días o menos (3 por defecto, de 1 a 30). El job de avisos lo llama un cron con `Authorization: Bearer <CRON_SECRET>`, y correrlo de más no duplica avisos ([ADR 0010](docs/adr/0010-avisos-de-renovacion.md)).
 
 ### Estados de una suscripción
 
@@ -97,6 +103,7 @@ Una acción que no figura responde 409 `INVALID_TRANSITION`. Una suscripción pa
 7. [Aislamiento por usuario](docs/adr/0007-aislamiento-por-usuario.md)
 8. [Totales del panel de gastos](docs/adr/0008-totales-del-panel-de-gastos.md)
 9. [Límite del plan Free y pagos con Stripe](docs/adr/0009-limite-free-y-pagos-con-stripe.md)
+10. [Avisos de renovación](docs/adr/0010-avisos-de-renovacion.md)
 
 ## Cómo correrlo
 
@@ -129,6 +136,17 @@ La app funciona sin Stripe. Las variables solo se exigen al usar `/api/billing/*
 
 4. Pagá con la tarjeta de prueba `4242 4242 4242 4242`, cualquier fecha futura y cualquier CVC.
 
+### Avisos de renovación
+
+Los avisos los dispara un cron que llama al job una vez por día. Definí `CRON_SECRET` en `.env` con un valor largo y aleatorio. Por ahora los mails se escriben en el log del servidor.
+
+```bash
+curl -X POST http://localhost:3000/api/jobs/renewal-alerts \
+  -H "Authorization: Bearer $CRON_SECRET"
+```
+
+En un despliegue sirve cualquier scheduler: el cron de la plataforma, un workflow programado de GitHub Actions o un cron del sistema. Correrlo más de una vez por día no manda avisos repetidos.
+
 ## Tests y calidad
 
 ```bash
@@ -145,8 +163,8 @@ Los tests de integración aplican las migraciones al schema `test` antes de corr
 
 | Tipo        | Cantidad | Qué cubren                                                                          |
 | ----------- | -------- | ----------------------------------------------------------------------------------- |
-| Unitarios   | 334      | Dominio (100 % líneas y ramas), casos de uso y adaptadores sin base ni red          |
-| Integración | 194      | Repositorios de Prisma, endpoints, autorización por endpoint y rendimiento (RNF-06) |
+| Unitarios   | 391      | Dominio (100 % líneas y ramas), casos de uso y adaptadores sin base ni red          |
+| Integración | 232      | Repositorios de Prisma, endpoints, autorización por endpoint y rendimiento (RNF-06) |
 | E2E         | 0        | —                                                                                   |
 
 ## Flujo de trabajo

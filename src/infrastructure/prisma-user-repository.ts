@@ -1,5 +1,6 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import {
+  type AlertRecipient,
   EmailAlreadyTakenError,
   type NewUser,
   type PlanChangeOutcome,
@@ -59,6 +60,28 @@ export class PrismaUserRepository implements UserRepository {
     // No se tocó ninguna fila: o el usuario no existe, o ya tenía un cambio igual o más nuevo.
     const exists = await this.prisma.user.count({ where: { id: userId } });
     return exists ? "stale" : "not_found";
+  }
+
+  async findAlertRecipients(): Promise<AlertRecipient[]> {
+    // RF-14: los avisos por email son del plan Pro.
+    const rows = await this.prisma.user.findMany({
+      where: { plan: "pro" },
+      select: { id: true, email: true, alertDaysBefore: true },
+    });
+    return rows.map(({ id, ...recipient }) => ({ userId: id, ...recipient }));
+  }
+
+  async findAlertSettings(userId: string): Promise<{ plan: Plan; alertDaysBefore: number }> {
+    // Igual que findPlan: el userId sale de una sesión válida.
+    return this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { plan: true, alertDaysBefore: true },
+    });
+  }
+
+  async updateAlertDaysBefore(userId: string, days: number): Promise<void> {
+    // El CHECK de la base rechaza un valor fuera de 1 a 30 aunque se saltee el dominio.
+    await this.prisma.user.update({ where: { id: userId }, data: { alertDaysBefore: days } });
   }
 }
 

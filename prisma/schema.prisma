@@ -8,18 +8,20 @@ datasource db {
 }
 
 model User {
-  id            String         @id @default(cuid())
+  id              String         @id @default(cuid())
   /// Normalizado por el dominio (trim + minúsculas); el índice único garantiza RF-04.
-  email         String         @unique
-  passwordHash  String         @map("password_hash")
+  email           String         @unique
+  passwordHash    String         @map("password_hash")
   /// RN-07: toda cuenta nueva empieza en Free.
-  plan          Plan           @default(free)
+  plan            Plan           @default(free)
   /// RF-13: instante del último evento de pago aplicado; los anteriores se ignoran.
-  planChangedAt DateTime?      @map("plan_changed_at")
-  createdAt     DateTime       @default(now()) @map("created_at")
-  sessions      Session[]
-  subscriptions Subscription[]
-  categories    Category[]
+  planChangedAt   DateTime?      @map("plan_changed_at")
+  /// RN-09: días antes de la renovación en que se avisa (1 a 30; la base también lo controla).
+  alertDaysBefore Int            @default(3) @map("alert_days_before")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  sessions        Session[]
+  subscriptions   Subscription[]
+  categories      Category[]
 
   @@map("users")
 }
@@ -95,8 +97,23 @@ model Subscription {
   /// de un usuario arrastre en el mismo paso sus suscripciones y sus categorías.
   categoryId      String?            @map("category_id")
   category        Category?          @relation(fields: [categoryId], references: [id], onDelete: NoAction)
+  renewalAlerts   RenewalAlert[]
 
   @@index([userId])
   @@index([categoryId])
   @@map("subscriptions")
+}
+
+/// RF-14: aviso de renovación reservado o enviado. El índice único hace que, aunque el
+/// proceso corra dos veces, cada renovación se avise una sola vez (RN-09).
+model RenewalAlert {
+  id             String       @id @default(cuid())
+  subscriptionId String       @map("subscription_id")
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  /// Fecha de calendario de la renovación avisada (ADR 0002).
+  renewalDate    DateTime     @map("renewal_date") @db.Date
+  claimedAt      DateTime     @map("claimed_at")
+
+  @@unique([subscriptionId, renewalDate])
+  @@map("renewal_alerts")
 }

@@ -23,10 +23,8 @@ export class PrismaUserRepository implements UserRepository {
     return this.prisma.user.findUnique({ where: { email }, select: USER_FIELDS });
   }
 
-  async findById(userId: string): Promise<User | null> {
-    // Pendiente (RF-16)
-    void userId;
-    throw new Error("Not implemented");
+  findById(userId: string): Promise<User | null> {
+    return this.prisma.user.findUnique({ where: { id: userId }, select: USER_FIELDS });
   }
 
   async create(data: NewUser): Promise<User> {
@@ -100,9 +98,9 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async delete(userId: string): Promise<void> {
-    // Pendiente (RF-16)
-    void userId;
-    throw new Error("Not implemented");
+    // Las claves foráneas con ON DELETE CASCADE borran en la misma sentencia sesiones,
+    // categorías, suscripciones y sus avisos. deleteMany no falla si el usuario ya no está.
+    await this.prisma.user.deleteMany({ where: { id: userId } });
   }
 }
 

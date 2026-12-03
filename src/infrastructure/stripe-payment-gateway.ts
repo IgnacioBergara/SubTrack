@@ -54,9 +54,15 @@ export class StripePaymentGateway implements PaymentGateway {
   }
 
   async cancelSubscription(gatewaySubscriptionId: string): Promise<void> {
-    // Pendiente (RF-16)
-    void gatewaySubscriptionId;
-    throw new Error("Not implemented");
+    try {
+      await this.stripe.subscriptions.cancel(gatewaySubscriptionId);
+    } catch (error) {
+      // Ya no existe en Stripe: no queda nada que cobrar, que es lo que se buscaba.
+      if (error instanceof this.stripe.errors.StripeError && error.code === "resource_missing") {
+        return;
+      }
+      throw error;
+    }
   }
 }
 

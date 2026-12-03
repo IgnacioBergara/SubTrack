@@ -2,6 +2,7 @@ import { makeGetAlertSettings, makeUpdateAlertSettings } from "@/application/ale
 import { makeChangeSubscriptionStatus } from "@/application/change-subscription-status";
 import { makeCreateCategory } from "@/application/create-category";
 import { makeCreateSubscription } from "@/application/create-subscription";
+import { makeDeleteAccount } from "@/application/delete-account";
 import { makeDeleteCategory } from "@/application/delete-category";
 import { makeDeleteSubscription } from "@/application/delete-subscription";
 import { makeExportSubscriptions } from "@/application/export-subscriptions";
@@ -118,3 +119,4 @@ export const sendRenewalAlerts = makeSendRenewalAlerts({
 });
 export const getAlertSettings = makeGetAlertSettings({ users });
 export const updateAlertSettings = makeUpdateAlertSettings({ users });
+export const deleteAccount = makeDeleteAccount({ users, hasher, payments });

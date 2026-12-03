@@ -1,6 +1,7 @@
 import { type CategoryNameError, categoryNameKey, validateCategoryName } from "@/domain/category";
 import type { CategoryAccessError } from "@/domain/plan-limit";
 import { type CategoryView, toCategoryView } from "./category-view";
+import { checkUserCategoryAccess } from "./plan-guard";
 import { type CategoryRepository, CategoryNameTakenError } from "./ports/category-repository";
 import type { UserRepository } from "./ports/user-repository";
 
@@ -32,8 +33,8 @@ export function makeRenameCategory({ categories, users }: RenameCategoryDeps) {
     // Primero la propiedad: a quien no es dueño no se le valida nada (ADR 0007).
     if (!(await categories.findOwned(userId, id))) return NOT_FOUND;
 
-    // Pendiente (RF-12)
-    void users;
+    const access = await checkUserCategoryAccess(users, userId);
+    if (!access.ok) return access;
 
     const validation = validateCategoryName(name);
     if (!validation.ok) return validation;

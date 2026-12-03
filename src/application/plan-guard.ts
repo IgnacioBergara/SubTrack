@@ -1,5 +1,6 @@
 import {
   type CategoryAccessResult,
+  checkCategoryAccess,
   checkPlanLimit,
   type PlanGuardedAction,
   type PlanLimitResult,
@@ -33,7 +34,5 @@ export async function checkUserCategoryAccess(
   users: UserRepository,
   userId: string,
 ): Promise<CategoryAccessResult> {
-  // Pendiente (RF-12)
-  void [users, userId];
-  throw new Error("Not implemented");
+  return checkCategoryAccess(await users.findPlan(userId));
 }

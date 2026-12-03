@@ -1,6 +1,7 @@
 import { type CategoryNameError, categoryNameKey, validateCategoryName } from "@/domain/category";
 import type { CategoryAccessError } from "@/domain/plan-limit";
 import { type CategoryView, toCategoryView } from "./category-view";
+import { checkUserCategoryAccess } from "./plan-guard";
 import { type CategoryRepository, CategoryNameTakenError } from "./ports/category-repository";
 import type { UserRepository } from "./ports/user-repository";
 
@@ -27,8 +28,9 @@ export function makeCreateCategory({ categories, users }: CreateCategoryDeps) {
     userId,
     name,
   }: CreateCategoryInput): Promise<CreateCategoryResult> {
-    // Pendiente (RF-12)
-    void users;
+    // El plan va primero: en Free no tiene sentido corregir el nombre.
+    const access = await checkUserCategoryAccess(users, userId);
+    if (!access.ok) return access;
 
     const validation = validateCategoryName(name);
     if (!validation.ok) return validation;

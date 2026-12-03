@@ -15,6 +15,7 @@ const NOT_FOUND = { errors: ["NOT_FOUND"] };
  * PATCH /api/subscriptions/:id (RF-08)
  * 200 { subscription } · 400 { errors } · 401 · 404 { errors: ["NOT_FOUND"] } si no existe o es ajena
  * · 403 { errors: ["FREE_PLAN_READ_ONLY"], upgrade } con más de 5 activas en Free (RF-12)
+ * · 403 { errors: ["CATEGORIES_REQUIRE_PRO"], upgrade } al asignar una categoría en Free (RF-12)
  */
 export async function PATCH(request: Request, { params }: RouteContext): Promise<Response> {
   const userId = await authenticate(request);
@@ -28,10 +29,8 @@ export async function PATCH(request: Request, { params }: RouteContext): Promise
 
   if (result.ok) return Response.json({ subscription: result.subscription });
   if (result.error === "NOT_FOUND") return Response.json(NOT_FOUND, { status: 404 });
-  if (result.error === "FREE_PLAN_READ_ONLY") return planLimitResponse(result.error);
-  if (result.error === "CATEGORIES_REQUIRE_PRO") {
-    // Pendiente (RF-12)
-    return Response.json({ errors: ["NOT_IMPLEMENTED"] }, { status: 501 });
+  if (result.error === "FREE_PLAN_READ_ONLY" || result.error === "CATEGORIES_REQUIRE_PRO") {
+    return planLimitResponse(result.error);
   }
   return Response.json({ errors: result.errors }, { status: 400 });
 }

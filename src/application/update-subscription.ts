@@ -5,7 +5,7 @@ import {
   validateSubscription,
 } from "@/domain/subscription-validation";
 import { canUseCategory } from "./category-ownership";
-import { checkUserPlanLimit } from "./plan-guard";
+import { checkUserCategoryAccess, checkUserPlanLimit } from "./plan-guard";
 import type { CategoryRepository } from "./ports/category-repository";
 import type { Clock } from "./ports/clock";
 import {
@@ -73,6 +73,16 @@ export function makeUpdateSubscription({
     const limit = await checkUserPlanLimit({ users, subscriptions }, userId, "edit");
     if (!limit.ok) return { ok: false, error: "FREE_PLAN_READ_ONLY" };
 
+    // undefined = no se mencionó y se conserva; null = se saca la categoría.
+    const categoryId = changes.categoryId === undefined ? current.categoryId : changes.categoryId;
+
+    // RF-12: solo asignar una categoría nueva es de Pro. Sacarla o conservarla no, así
+    // quien dejó Pro sigue editando sus suscripciones ya categorizadas.
+    if (categoryId !== null && categoryId !== current.categoryId) {
+      const access = await checkUserCategoryAccess(users, userId);
+      if (!access.ok) return access;
+    }
+
     // Se valida la suscripción tal como quedaría, no solo los campos que cambian.
     const validation = validateSubscription({
       name: changes.name ?? current.name,
@@ -82,8 +92,6 @@ export function makeUpdateSubscription({
       currency: changes.currency ?? current.currency,
     });
 
-    // undefined = no se mencionó y se conserva; null = se saca la categoría.
-    const categoryId = changes.categoryId === undefined ? current.categoryId : changes.categoryId;
     const categoryOk =
       categoryId === current.categoryId || (await canUseCategory(categories, userId, categoryId));
 

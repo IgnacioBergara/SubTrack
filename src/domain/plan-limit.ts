@@ -48,7 +48,5 @@ export type CategoryAccessResult = { ok: true } | { ok: false; error: CategoryAc
  * y sacarle la categoría a una suscripción no pasan por acá: siguen disponibles en Free.
  */
 export function checkCategoryAccess(plan: Plan): CategoryAccessResult {
-  // Pendiente (RF-12)
-  void plan;
-  throw new Error("Not implemented");
+  return plan === "pro" ? { ok: true } : { ok: false, error: "CATEGORIES_REQUIRE_PRO" };
 }

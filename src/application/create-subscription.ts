@@ -4,12 +4,14 @@ import {
   validateSubscription,
 } from "@/domain/subscription-validation";
 import { canUseCategory } from "./category-ownership";
+import { checkUserPlanLimit } from "./plan-guard";
 import type { CategoryRepository } from "./ports/category-repository";
 import type { Clock } from "./ports/clock";
 import {
   CategoryNotFoundError,
   type SubscriptionRepository,
 } from "./ports/subscription-repository";
+import type { UserRepository } from "./ports/user-repository";
 import { type SubscriptionView, toSubscriptionView } from "./subscription-view";
 
 export type { SubscriptionView } from "./subscription-view";
@@ -28,11 +30,14 @@ export interface CreateSubscriptionInput {
 
 export type CreateSubscriptionResult =
   | { ok: true; subscription: SubscriptionView }
-  | { ok: false; errors: (SubscriptionValidationError | "CATEGORY_NOT_FOUND")[] };
+  | { ok: false; errors: (SubscriptionValidationError | "CATEGORY_NOT_FOUND")[] }
+  /** RF-12: el plan Free ya tiene 5 activas (RN-07, RN-10). */
+  | { ok: false; error: "FREE_PLAN_LIMIT_REACHED" };
 
 export interface CreateSubscriptionDeps {
   subscriptions: SubscriptionRepository;
   categories: CategoryRepository;
+  users: UserRepository;
   clock: Clock;
 }
 
@@ -40,6 +45,7 @@ export interface CreateSubscriptionDeps {
 export function makeCreateSubscription({
   subscriptions,
   categories,
+  users,
   clock,
 }: CreateSubscriptionDeps) {
   return async function createSubscription({
@@ -47,6 +53,10 @@ export function makeCreateSubscription({
     categoryId = null,
     ...fields
   }: CreateSubscriptionInput): Promise<CreateSubscriptionResult> {
+    // El límite va primero: con el cupo lleno no tiene sentido corregir el formulario.
+    const limit = await checkUserPlanLimit({ users, subscriptions }, userId, "activate");
+    if (!limit.ok) return { ok: false, error: "FREE_PLAN_LIMIT_REACHED" };
+
     // Todos los errores juntos: los de los campos y el de la categoría.
     const validation = validateSubscription(fields);
     const categoryOk = await canUseCategory(categories, userId, categoryId);

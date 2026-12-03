@@ -31,6 +31,63 @@ describe("PrismaUserRepository", () => {
     });
   });
 
+  describe("findPlan (RF-12)", () => {
+    it("returns free for a new account (RN-07)", async () => {
+      const { id } = await users.create({ email: "ana@example.com", passwordHash: "hash-1" });
+
+      expect(await users.findPlan(id)).toBe("free");
+    });
+
+    it("returns the stored plan", async () => {
+      const { id } = await users.create({ email: "ana@example.com", passwordHash: "hash-1" });
+      await prisma.user.update({ where: { id }, data: { plan: "pro" } });
+
+      expect(await users.findPlan(id)).toBe("pro");
+    });
+  });
+
+  describe("changePlanIfNewer (RF-13)", () => {
+    const EARLIER = new Date("2026-12-01T10:00:00.000Z");
+    const LATER = new Date("2026-12-01T11:00:00.000Z");
+    let id: string;
+
+    beforeEach(async () => {
+      ({ id } = await users.create({ email: "ana@example.com", passwordHash: "hash-1" }));
+    });
+
+    it("changes the plan of a user who never had a plan change", async () => {
+      expect(await users.changePlanIfNewer(id, "pro", EARLIER)).toBe("changed");
+      expect(await prisma.user.findUniqueOrThrow({ where: { id } })).toMatchObject({
+        plan: "pro",
+        planChangedAt: EARLIER,
+      });
+    });
+
+    it("applies a newer change", async () => {
+      await users.changePlanIfNewer(id, "pro", EARLIER);
+
+      expect(await users.changePlanIfNewer(id, "free", LATER)).toBe("changed");
+      expect(await users.findPlan(id)).toBe("free");
+    });
+
+    it.each([
+      ["the same instant", EARLIER],
+      ["an older instant", new Date("2026-12-01T09:00:00.000Z")],
+    ])("ignores a change from %s and keeps the plan", async (_case, occurredAt) => {
+      await users.changePlanIfNewer(id, "pro", EARLIER);
+
+      expect(await users.changePlanIfNewer(id, "free", occurredAt)).toBe("stale");
+      expect(await prisma.user.findUniqueOrThrow({ where: { id } })).toMatchObject({
+        plan: "pro",
+        planChangedAt: EARLIER,
+      });
+    });
+
+    it("answers not_found for an unknown user", async () => {
+      expect(await users.changePlanIfNewer("user-404", "pro", EARLIER)).toBe("not_found");
+    });
+  });
+
   describe("create", () => {
     it("persists the user and returns it with a generated id", async () => {
       const user = await users.create({ email: "ana@example.com", passwordHash: "hash-1" });

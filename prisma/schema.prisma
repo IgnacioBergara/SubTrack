@@ -12,12 +12,22 @@ model User {
   /// Normalizado por el dominio (trim + minúsculas); el índice único garantiza RF-04.
   email         String         @unique
   passwordHash  String         @map("password_hash")
+  /// RN-07: toda cuenta nueva empieza en Free.
+  plan          Plan           @default(free)
+  /// RF-13: instante del último evento de pago aplicado; los anteriores se ignoran.
+  planChangedAt DateTime?      @map("plan_changed_at")
   createdAt     DateTime       @default(now()) @map("created_at")
   sessions      Session[]
   subscriptions Subscription[]
   categories    Category[]
 
   @@map("users")
+}
+
+/// RN-07: plan de la cuenta.
+enum Plan {
+  free
+  pro
 }
 
 /// RF-10: categoría propia de un usuario.

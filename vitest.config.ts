@@ -25,7 +25,14 @@ export default defineConfig({
           environment: "node",
           include: ["src/**/*.int.test.ts"],
           globalSetup: ["./tests/integration/global-setup.ts"],
-          env: { DATABASE_URL: TEST_DATABASE_URL },
+          env: {
+            DATABASE_URL: TEST_DATABASE_URL,
+            // Valores de prueba, no credenciales: Stripe nunca se llama de verdad en los tests.
+            STRIPE_SECRET_KEY: "sk_test_subtrack",
+            STRIPE_WEBHOOK_SECRET: "whsec_test_subtrack",
+            STRIPE_PRICE_ID: "price_pro_test",
+            APP_URL: "http://localhost:3000",
+          },
           // Comparten la misma base: un solo proceso, un archivo a la vez, para que no se pisen.
           pool: "forks",
           poolOptions: { forks: { singleFork: true } },

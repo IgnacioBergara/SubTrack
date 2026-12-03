@@ -246,3 +246,48 @@ describe("DELETE /api/subscriptions/:id", () => {
     expect(await stored()).not.toBeNull();
   });
 });
+
+describe("PATCH /api/subscriptions/:id on the Free plan (RF-12, RN-10)", () => {
+  /** Suma activas a las de Ana; Netflix ya es una. */
+  async function seedActive(count: number) {
+    await prisma.subscription.createMany({
+      data: Array.from({ length: count }, (_, i) => ({
+        userId: anaId,
+        name: `Seeded ${i + 1}`,
+        amountCents: 1_000,
+        currency: "USD",
+        cycle: "monthly" as const,
+        startDate: new Date("2099-03-01T00:00:00.000Z"),
+      })),
+    });
+  }
+
+  it("responds 403 with an upgrade message while more than 5 are active", async () => {
+    await seedActive(5);
+
+    const response = await patch(netflixId, { name: "Netflix Premium" });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      errors: ["FREE_PLAN_READ_ONLY"],
+      upgrade: { plan: "pro", message: expect.stringMatching(/solo lectura.*Pro/s) },
+    });
+    expect(await stored()).toMatchObject({ name: "Netflix" });
+  });
+
+  it("responds 200 again once the user is back at 5 active", async () => {
+    await seedActive(4);
+
+    const response = await patch(netflixId, { name: "Netflix Premium" });
+
+    expect(response.status).toBe(200);
+  });
+
+  it("still lets the user delete, to get back under the limit", async () => {
+    await seedActive(5);
+
+    const response = await remove(netflixId);
+
+    expect(response.status).toBe(204);
+  });
+});

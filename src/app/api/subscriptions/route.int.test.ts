@@ -176,3 +176,41 @@ describe("POST /api/subscriptions", () => {
     });
   });
 });
+
+describe("POST /api/subscriptions on the Free plan (RF-12)", () => {
+  async function seedActive(count: number) {
+    await prisma.subscription.createMany({
+      data: Array.from({ length: count }, (_, i) => ({
+        userId: anaId,
+        name: `Seeded ${i + 1}`,
+        amountCents: 1_000,
+        currency: "USD",
+        cycle: "monthly" as const,
+        startDate: new Date("2099-03-01T00:00:00.000Z"),
+      })),
+    });
+  }
+
+  it("responds 403 with an upgrade message for the sixth active subscription (RN-07)", async () => {
+    await seedActive(5);
+
+    const response = await create(netflix, anaCookie);
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      errors: ["FREE_PLAN_LIMIT_REACHED"],
+      upgrade: { plan: "pro", message: expect.stringMatching(/5 suscripciones activas.*Pro/s) },
+    });
+    expect(await prisma.subscription.count()).toBe(5);
+  });
+
+  it("responds 201 for the same request on Pro", async () => {
+    await prisma.user.update({ where: { id: anaId }, data: { plan: "pro" } });
+    await seedActive(5);
+
+    const response = await create(netflix, anaCookie);
+
+    expect(response.status).toBe(201);
+    expect(await prisma.subscription.count()).toBe(6);
+  });
+});

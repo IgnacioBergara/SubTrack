@@ -3,6 +3,24 @@
 Todos los cambios relevantes de SubTrack se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [0.5.0] - 2026-12-03
+
+Planes Free y Pro: el plan Free limita las suscripciones activas y el upgrade a Pro se paga con Stripe en modo test.
+
+### Added
+
+- Cada usuario tiene un plan, `free` por defecto. El plan Free permite hasta 5 suscripciones activas, y Pro no tiene límite (RF-12, RN-07).
+- Crear una suscripción o reanudar una pausada con 5 activas responde 403 `FREE_PLAN_LIMIT_REACHED` (RF-12, RN-07).
+- Con más de 5 activas en el plan Free, por ejemplo después de dejar Pro, las suscripciones quedan en solo lectura: editarlas responde 403 `FREE_PLAN_READ_ONLY`. Borrar, pausar y cancelar siempre se permiten, así el usuario puede volver a quedar dentro del límite (RN-10).
+- Los 403 del plan traen `upgrade: { plan: "pro", message }` con un mensaje listo para mostrar. El límite se revisa después de comprobar que la suscripción es del usuario, así una ajena sigue respondiendo 404 (RF-12, RN-08).
+- `POST /api/billing/checkout`: crea un Checkout de Stripe en modo suscripción para el precio Pro y devuelve su URL. Un usuario que ya es Pro recibe 409 `ALREADY_PRO` (RF-13).
+- `POST /api/billing/webhook`: verifica la firma de Stripe sobre el cuerpo crudo y responde 400 `INVALID_SIGNATURE` si falta o no coincide. `checkout.session.completed` pasa al usuario a Pro (salvo un pago `unpaid`) y `customer.subscription.deleted` lo vuelve a Free. Los demás eventos responden 200 sin efecto (RF-13, RNF-07).
+- Los webhooks son idempotentes: un evento se aplica solo si es más nuevo que el último cambio de plan, así los repetidos y los que llegan atrasados no tienen efecto (RF-13).
+- Variables de entorno `APP_URL`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` y `STRIPE_PRICE_ID`, documentadas en `.env.example`. Solo se exigen al usar el pago, así el build y las demás rutas no las necesitan (RNF-04).
+- Migraciones `add_user_plan` y `add_user_plan_changed_at`.
+- Dependencia `stripe`.
+- ADR 0009 (límite del plan Free y pagos con Stripe).
+
 ## [0.4.0] - 2026-11-30
 
 Categorías y panel de gastos: cada usuario agrupa sus suscripciones y ve cuánto gasta por mes y por año.

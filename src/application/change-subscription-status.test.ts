@@ -4,6 +4,7 @@ import { makeChangeSubscriptionStatus } from "./change-subscription-status";
 import type { NewSubscription } from "./ports/subscription-repository";
 import { FixedClock } from "./testing/fixed-clock";
 import { InMemorySubscriptionRepository } from "./testing/in-memory-subscription-repository";
+import { InMemoryUserRepository } from "./testing/in-memory-user-repository";
 
 const ANA = "user-ana";
 const BEA = "user-bea";
@@ -26,16 +27,80 @@ function netflix(status: SubscriptionStatus = "active"): NewSubscription {
 
 describe("changeSubscriptionStatus (RF-09)", () => {
   let subscriptions: InMemorySubscriptionRepository;
+  let users: InMemoryUserRepository;
   let changeStatus: ReturnType<typeof makeChangeSubscriptionStatus>;
 
   beforeEach(() => {
     subscriptions = new InMemorySubscriptionRepository();
-    changeStatus = makeChangeSubscriptionStatus({ subscriptions, clock: new FixedClock(NOW) });
+    users = new InMemoryUserRepository();
+    changeStatus = makeChangeSubscriptionStatus({
+      subscriptions,
+      users,
+      clock: new FixedClock(NOW),
+    });
   });
 
   async function create(status?: SubscriptionStatus) {
     return (await subscriptions.create(netflix(status))).id;
   }
+
+  describe("Free plan limit (RF-12)", () => {
+    const LIMIT_REACHED = { ok: false, error: "FREE_PLAN_LIMIT_REACHED" };
+
+    async function createActive(count: number) {
+      for (let i = 0; i < count; i++) await create("active");
+    }
+
+    it("rejects resuming when 5 are already active and keeps it paused (RN-07)", async () => {
+      await createActive(5);
+      const id = await create("paused");
+
+      expect(await changeStatus({ userId: ANA, id, action: "resume" })).toEqual(LIMIT_REACHED);
+      expect(await subscriptions.findOwned(ANA, id)).toMatchObject({
+        status: "paused",
+        statusChangedAt: CREATED_AT,
+      });
+    });
+
+    it("resumes while fewer than 5 are active", async () => {
+      await createActive(4);
+      const id = await create("paused");
+
+      expect(await changeStatus({ userId: ANA, id, action: "resume" })).toMatchObject({
+        ok: true,
+      });
+    });
+
+    it.each(["pause", "cancel"])(
+      "allows %s with more than 5 active, so the user can get back under the limit (RN-10)",
+      async (action) => {
+        await createActive(7);
+        const id = await create("active");
+
+        expect(await changeStatus({ userId: ANA, id, action })).toMatchObject({ ok: true });
+      },
+    );
+
+    it("answers NOT_FOUND for another user's subscription, even at the limit (RN-08)", async () => {
+      await createActive(5);
+      const id = await create("paused");
+
+      expect(await changeStatus({ userId: BEA, id, action: "resume" })).toEqual({
+        ok: false,
+        error: "NOT_FOUND",
+      });
+    });
+
+    it("has no limit on Pro (RN-07)", async () => {
+      users.setPlan(ANA, "pro");
+      await createActive(5);
+      const id = await create("paused");
+
+      expect(await changeStatus({ userId: ANA, id, action: "resume" })).toMatchObject({
+        ok: true,
+      });
+    });
+  });
 
   describe("allowed changes", () => {
     it("pauses an active subscription: no renewal and no cost while paused (RN-06)", async () => {

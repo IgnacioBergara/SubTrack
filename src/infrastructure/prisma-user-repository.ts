@@ -63,7 +63,7 @@ export class PrismaUserRepository implements UserRepository {
   }
 
   async findAlertRecipients(): Promise<AlertRecipient[]> {
-    // Pendiente (RF-14): la columna alert_days_before llega con la migración del adaptador.
+    // Pendiente (RF-14)
     throw new Error("Not implemented");
   }
 }

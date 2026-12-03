@@ -52,6 +52,18 @@ export class StripePaymentGateway implements PaymentGateway {
     }
     return { ok: true, event: toBillingEvent(event) };
   }
+
+  async cancelSubscription(gatewaySubscriptionId: string): Promise<void> {
+    try {
+      await this.stripe.subscriptions.cancel(gatewaySubscriptionId);
+    } catch (error) {
+      // Ya no existe en Stripe: no queda nada que cobrar, que es lo que se buscaba.
+      if (error instanceof this.stripe.errors.StripeError && error.code === "resource_missing") {
+        return;
+      }
+      throw error;
+    }
+  }
 }
 
 /**
@@ -66,7 +78,16 @@ function toBillingEvent(event: Stripe.Event): BillingEvent | null {
       const session = event.data.object;
       // Con medios de pago asincrónicos el checkout se completa antes de cobrar.
       if (session.payment_status === "unpaid" || !session.client_reference_id) return null;
-      return { type: "pro_activated", userId: session.client_reference_id, occurredAt };
+      return {
+        type: "pro_activated",
+        userId: session.client_reference_id,
+        occurredAt,
+        // En el webhook llega como id; expandido sería el objeto. Sin suscripción, null.
+        gatewaySubscriptionId:
+          typeof session.subscription === "string"
+            ? session.subscription
+            : (session.subscription?.id ?? null),
+      };
     }
     case "customer.subscription.deleted": {
       const userId = event.data.object.metadata.userId;

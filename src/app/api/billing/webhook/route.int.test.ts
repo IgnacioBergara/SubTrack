@@ -31,6 +31,7 @@ function paidCheckout(created = EARLIER, userId = anaId) {
       mode: "subscription",
       payment_status: "paid",
       client_reference_id: userId,
+      subscription: "sub_ana",
     },
     created,
   );
@@ -62,6 +63,10 @@ function deliver(payload: string, signature?: string | null) {
   );
 }
 
+async function anaGatewaySubscription() {
+  return (await prisma.user.findUniqueOrThrow({ where: { id: anaId } })).gatewaySubscriptionId;
+}
+
 async function anaPlan() {
   return (await prisma.user.findUniqueOrThrow({ where: { id: anaId } })).plan;
 }
@@ -86,6 +91,14 @@ describe("POST /api/billing/webhook (RF-13)", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ received: true });
     expect(await anaPlan()).toBe("pro");
+  });
+
+  it("remembers the Stripe subscription of a paid checkout and forgets it when deleted (RF-16)", async () => {
+    await deliver(paidCheckout());
+    expect(await anaGatewaySubscription()).toBe("sub_ana");
+
+    await deliver(deletedSubscription());
+    expect(await anaGatewaySubscription()).toBeNull();
   });
 
   it("responds 200 and deactivates Pro when the subscription is deleted", async () => {

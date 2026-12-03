@@ -19,9 +19,9 @@ interface SentRequest {
 
 /**
  * Stripe con un fetch falso: nada sale a la red. Cada pedido queda en `sent`
- * y todos reciben `response` como cuerpo.
+ * y todos reciben `response` como cuerpo, con el código `status`.
  */
-function stripeAnswering(response: object, sent: SentRequest[]): Stripe {
+function stripeAnswering(response: object, sent: SentRequest[], status = 200): Stripe {
   const fakeFetch: typeof fetch = async (input, init) => {
     sent.push({
       method: init?.method,
@@ -29,7 +29,7 @@ function stripeAnswering(response: object, sent: SentRequest[]): Stripe {
       body: new URLSearchParams(String(init?.body ?? "")),
     });
     return new Response(JSON.stringify(response), {
-      status: 200,
+      status,
       headers: { "Content-Type": "application/json" },
     });
   };
@@ -101,6 +101,52 @@ describe("StripePaymentGateway (RF-13)", () => {
     });
   });
 
+  describe("cancelSubscription (RF-16)", () => {
+    let sent: SentRequest[];
+
+    function gatewayAnswering(response: object, status = 200) {
+      return new StripePaymentGateway(stripeAnswering(response, sent, status), CONFIG);
+    }
+
+    /** Cuerpo de error con la forma de la API de Stripe. */
+    function stripeError(type: string, code?: string) {
+      return { error: { type, code, message: "Stripe test error" } };
+    }
+
+    beforeEach(() => {
+      sent = [];
+    });
+
+    it("cancels the subscription right away", async () => {
+      const gateway = gatewayAnswering({
+        id: "sub_test_1",
+        object: "subscription",
+        status: "canceled",
+      });
+
+      await gateway.cancelSubscription("sub_test_1");
+
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.method).toBe("DELETE");
+      expect(sent[0]?.url).toContain("/v1/subscriptions/sub_test_1");
+    });
+
+    it("does nothing when Stripe no longer has the subscription", async () => {
+      const gateway = gatewayAnswering(
+        stripeError("invalid_request_error", "resource_missing"),
+        404,
+      );
+
+      await expect(gateway.cancelSubscription("sub_gone")).resolves.toBeUndefined();
+    });
+
+    it("throws on any other Stripe error", async () => {
+      const gateway = gatewayAnswering(stripeError("api_error"), 500);
+
+      await expect(gateway.cancelSubscription("sub_test_1")).rejects.toThrow();
+    });
+  });
+
   describe("parseWebhook", () => {
     const stripe = stripeAnswering({}, []);
     const gateway = new StripePaymentGateway(stripe, CONFIG);
@@ -124,12 +170,26 @@ describe("StripePaymentGateway (RF-13)", () => {
       mode: "subscription",
       payment_status: "paid",
       client_reference_id: "user-ana",
+      subscription: "sub_test_1",
     };
 
     it("turns a paid checkout into pro_activated for its user", () => {
       expect(parse(event("checkout.session.completed", completedCheckout))).toEqual({
         ok: true,
-        event: { type: "pro_activated", userId: "user-ana", occurredAt: new Date(CREATED * 1000) },
+        event: {
+          type: "pro_activated",
+          userId: "user-ana",
+          occurredAt: new Date(CREATED * 1000),
+          gatewaySubscriptionId: "sub_test_1",
+        },
+      });
+    });
+
+    it("keeps the gateway subscription empty when the checkout has none (RF-16)", () => {
+      const checkout = { ...completedCheckout, subscription: null };
+
+      expect(parse(event("checkout.session.completed", checkout))).toMatchObject({
+        event: { type: "pro_activated", gatewaySubscriptionId: null },
       });
     });
 

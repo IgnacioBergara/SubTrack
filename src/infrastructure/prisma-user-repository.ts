@@ -23,6 +23,10 @@ export class PrismaUserRepository implements UserRepository {
     return this.prisma.user.findUnique({ where: { email }, select: USER_FIELDS });
   }
 
+  findById(userId: string): Promise<User | null> {
+    return this.prisma.user.findUnique({ where: { id: userId }, select: USER_FIELDS });
+  }
+
   async create(data: NewUser): Promise<User> {
     try {
       return await this.prisma.user.create({ data, select: USER_FIELDS });
@@ -45,6 +49,7 @@ export class PrismaUserRepository implements UserRepository {
     userId: string,
     plan: Plan,
     occurredAt: Date,
+    gatewaySubscriptionId: string | null,
   ): Promise<PlanChangeOutcome> {
     // La condición de "más nuevo" va en el mismo UPDATE: dos entregas simultáneas del
     // mismo evento no pueden aplicarse las dos.
@@ -53,13 +58,21 @@ export class PrismaUserRepository implements UserRepository {
         id: userId,
         OR: [{ planChangedAt: null }, { planChangedAt: { lt: occurredAt } }],
       },
-      data: { plan, planChangedAt: occurredAt },
+      data: { plan, planChangedAt: occurredAt, gatewaySubscriptionId },
     });
     if (count === 1) return "changed";
 
     // No se tocó ninguna fila: o el usuario no existe, o ya tenía un cambio igual o más nuevo.
     const exists = await this.prisma.user.count({ where: { id: userId } });
     return exists ? "stale" : "not_found";
+  }
+
+  async findGatewaySubscriptionId(userId: string): Promise<string | null> {
+    const { gatewaySubscriptionId } = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { gatewaySubscriptionId: true },
+    });
+    return gatewaySubscriptionId;
   }
 
   async findAlertRecipients(): Promise<AlertRecipient[]> {
@@ -82,6 +95,12 @@ export class PrismaUserRepository implements UserRepository {
   async updateAlertDaysBefore(userId: string, days: number): Promise<void> {
     // El CHECK de la base rechaza un valor fuera de 1 a 30 aunque se saltee el dominio.
     await this.prisma.user.update({ where: { id: userId }, data: { alertDaysBefore: days } });
+  }
+
+  async delete(userId: string): Promise<void> {
+    // Las claves foráneas con ON DELETE CASCADE borran en la misma sentencia sesiones,
+    // categorías, suscripciones y sus avisos. deleteMany no falla si el usuario ya no está.
+    await this.prisma.user.deleteMany({ where: { id: userId } });
   }
 }
 

@@ -8,20 +8,22 @@ datasource db {
 }
 
 model User {
-  id              String         @id @default(cuid())
+  id                    String         @id @default(cuid())
   /// Normalizado por el dominio (trim + minúsculas); el índice único garantiza RF-04.
-  email           String         @unique
-  passwordHash    String         @map("password_hash")
+  email                 String         @unique
+  passwordHash          String         @map("password_hash")
   /// RN-07: toda cuenta nueva empieza en Free.
-  plan            Plan           @default(free)
+  plan                  Plan           @default(free)
   /// RF-13: instante del último evento de pago aplicado; los anteriores se ignoran.
-  planChangedAt   DateTime?      @map("plan_changed_at")
+  planChangedAt         DateTime?      @map("plan_changed_at")
+  /// RF-16: id de la suscripción Pro en la pasarela (sub_...), para cancelarla al borrar la cuenta.
+  gatewaySubscriptionId String?        @map("gateway_subscription_id")
   /// RN-09: días antes de la renovación en que se avisa (1 a 30; la base también lo controla).
-  alertDaysBefore Int            @default(3) @map("alert_days_before")
-  createdAt       DateTime       @default(now()) @map("created_at")
-  sessions        Session[]
-  subscriptions   Subscription[]
-  categories      Category[]
+  alertDaysBefore       Int            @default(3) @map("alert_days_before")
+  createdAt             DateTime       @default(now()) @map("created_at")
+  sessions              Session[]
+  subscriptions         Subscription[]
+  categories            Category[]
 
   @@map("users")
 }

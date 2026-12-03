@@ -56,7 +56,7 @@ describe("PrismaUserRepository", () => {
     });
 
     it("changes the plan of a user who never had a plan change", async () => {
-      expect(await users.changePlanIfNewer(id, "pro", EARLIER)).toBe("changed");
+      expect(await users.changePlanIfNewer(id, "pro", EARLIER, "sub_1")).toBe("changed");
       expect(await prisma.user.findUniqueOrThrow({ where: { id } })).toMatchObject({
         plan: "pro",
         planChangedAt: EARLIER,
@@ -64,9 +64,9 @@ describe("PrismaUserRepository", () => {
     });
 
     it("applies a newer change", async () => {
-      await users.changePlanIfNewer(id, "pro", EARLIER);
+      await users.changePlanIfNewer(id, "pro", EARLIER, "sub_1");
 
-      expect(await users.changePlanIfNewer(id, "free", LATER)).toBe("changed");
+      expect(await users.changePlanIfNewer(id, "free", LATER, null)).toBe("changed");
       expect(await users.findPlan(id)).toBe("free");
     });
 
@@ -74,17 +74,43 @@ describe("PrismaUserRepository", () => {
       ["the same instant", EARLIER],
       ["an older instant", new Date("2026-12-01T09:00:00.000Z")],
     ])("ignores a change from %s and keeps the plan", async (_case, occurredAt) => {
-      await users.changePlanIfNewer(id, "pro", EARLIER);
+      await users.changePlanIfNewer(id, "pro", EARLIER, "sub_1");
 
-      expect(await users.changePlanIfNewer(id, "free", occurredAt)).toBe("stale");
+      expect(await users.changePlanIfNewer(id, "free", occurredAt, null)).toBe("stale");
       expect(await prisma.user.findUniqueOrThrow({ where: { id } })).toMatchObject({
         plan: "pro",
         planChangedAt: EARLIER,
       });
     });
 
+    it("stores the gateway subscription together with the plan (RF-16)", async () => {
+      await users.changePlanIfNewer(id, "pro", EARLIER, "sub_ana");
+
+      expect(await users.findGatewaySubscriptionId(id)).toBe("sub_ana");
+    });
+
+    it("clears the gateway subscription when the user goes back to Free (RF-16)", async () => {
+      await users.changePlanIfNewer(id, "pro", EARLIER, "sub_ana");
+
+      await users.changePlanIfNewer(id, "free", LATER, null);
+
+      expect(await users.findGatewaySubscriptionId(id)).toBeNull();
+    });
+
+    it("keeps the gateway subscription when the change is stale (RF-16)", async () => {
+      await users.changePlanIfNewer(id, "pro", LATER, "sub_new");
+
+      await users.changePlanIfNewer(id, "pro", EARLIER, "sub_old");
+
+      expect(await users.findGatewaySubscriptionId(id)).toBe("sub_new");
+    });
+
+    it("has no gateway subscription before any plan change (RF-16)", async () => {
+      expect(await users.findGatewaySubscriptionId(id)).toBeNull();
+    });
+
     it("answers not_found for an unknown user", async () => {
-      expect(await users.changePlanIfNewer("user-404", "pro", EARLIER)).toBe("not_found");
+      expect(await users.changePlanIfNewer("user-404", "pro", EARLIER, "sub_1")).toBe("not_found");
     });
   });
 
@@ -146,6 +172,97 @@ describe("PrismaUserRepository", () => {
     it.each([0, 31])("lets the database reject an N of %i", async (days) => {
       await expect(users.updateAlertDaysBefore(id, days)).rejects.toThrow();
       expect(await users.findAlertSettings(id)).toMatchObject({ alertDaysBefore: 3 });
+    });
+  });
+
+  describe("findById (RF-16)", () => {
+    it("returns the stored user", async () => {
+      const created = await users.create({ email: "ana@example.com", passwordHash: "hash-1" });
+
+      expect(await users.findById(created.id)).toEqual({
+        id: created.id,
+        email: "ana@example.com",
+        passwordHash: "hash-1",
+      });
+    });
+
+    it("returns null when the user does not exist", async () => {
+      expect(await users.findById("user-404")).toBeNull();
+    });
+  });
+
+  describe("delete (RF-16)", () => {
+    /** Un usuario con una sesión, una categoría, una suscripción en ella y un aviso enviado. */
+    async function userWithData(email: string): Promise<string> {
+      const { id: userId } = await users.create({ email, passwordHash: "hash-1" });
+      await prisma.session.create({
+        data: { userId, tokenHash: `token-${email}`, expiresAt: new Date("2099-12-31") },
+      });
+      const category = await prisma.category.create({
+        data: { userId, name: "Streaming", nameKey: "streaming" },
+      });
+      const subscription = await prisma.subscription.create({
+        data: {
+          userId,
+          name: "Netflix",
+          amountCents: 1099,
+          currency: "USD",
+          cycle: "monthly",
+          startDate: new Date("2026-01-15"),
+          categoryId: category.id,
+        },
+      });
+      await prisma.renewalAlert.create({
+        data: {
+          subscriptionId: subscription.id,
+          renewalDate: new Date("2026-12-15"),
+          claimedAt: new Date("2026-12-12T09:00:00.000Z"),
+        },
+      });
+      return userId;
+    }
+
+    async function rowsOf(userId: string) {
+      const [sessions, categories, subscriptions, alerts] = await Promise.all([
+        prisma.session.count({ where: { userId } }),
+        prisma.category.count({ where: { userId } }),
+        prisma.subscription.count({ where: { userId } }),
+        prisma.renewalAlert.count({ where: { subscription: { userId } } }),
+      ]);
+      return { sessions, categories, subscriptions, alerts };
+    }
+
+    it("deletes the user with its sessions, categories, subscriptions and alerts", async () => {
+      const anaId = await userWithData("ana@example.com");
+
+      await users.delete(anaId);
+
+      expect(await users.findById(anaId)).toBeNull();
+      expect(await rowsOf(anaId)).toEqual({
+        sessions: 0,
+        categories: 0,
+        subscriptions: 0,
+        alerts: 0,
+      });
+    });
+
+    it("leaves the data of other users untouched", async () => {
+      const anaId = await userWithData("ana@example.com");
+      const betoId = await userWithData("beto@example.com");
+
+      await users.delete(anaId);
+
+      expect(await users.findById(betoId)).not.toBeNull();
+      expect(await rowsOf(betoId)).toEqual({
+        sessions: 1,
+        categories: 1,
+        subscriptions: 1,
+        alerts: 1,
+      });
+    });
+
+    it("does nothing when the user no longer exists", async () => {
+      await expect(users.delete("user-404")).resolves.toBeUndefined();
     });
   });
 

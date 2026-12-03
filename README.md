@@ -12,7 +12,7 @@ SaaS para registrar suscripciones (streaming, software, hosting, gimnasio), ver 
 | v0.4    | Categorías y panel de gastos                                | ✅ Publicada |
 | v0.5    | Planes Free/Pro y pagos con Stripe (modo test)              | ✅ Publicada |
 | v0.6    | Avisos de renovación y categorías en Pro                    | ✅ Publicada |
-| v1.0    | Exportar CSV y eliminar cuenta                              | Pendiente    |
+| v1.0    | Exportar CSV y eliminar cuenta                              | ✅ Publicada |
 
 Detalle en el [CHANGELOG](CHANGELOG.md).
 
@@ -59,6 +59,7 @@ src/
 | `POST /api/auth/logout`                      | 204 y cookie borrada, haya o no una sesión abierta          |
 | `POST /api/subscriptions`                    | 201 `{ subscription }` · 400 `{ errors }` · 401 · 403       |
 | `GET /api/subscriptions?status=&categoryId=` | 200 `{ subscriptions }` por próxima renovación · 400 · 401  |
+| `GET /api/subscriptions/export`              | 200 CSV adjunto · 401                                       |
 | `PATCH /api/subscriptions/:id`               | 200 `{ subscription }` · 400 · 401 · 403 · 404              |
 | `DELETE /api/subscriptions/:id`              | 204 · 401 · 404                                             |
 | `POST /api/subscriptions/:id/status`         | 200 `{ subscription }` · 400 · 401 · 403 · 404 · 409        |
@@ -71,6 +72,7 @@ src/
 | `POST /api/billing/webhook`                  | 200 `{ received }` · 400 `INVALID_SIGNATURE`                |
 | `GET /api/account/alerts`                    | 200 `{ alertDaysBefore, alertsEnabled }` · 401              |
 | `PATCH /api/account/alerts`                  | 200 `{ alertDaysBefore, alertsEnabled }` · 400 · 401        |
+| `DELETE /api/account`                        | 204 y cookie borrada · 400 · 401 · 403 `INVALID_PASSWORD`   |
 | `POST /api/jobs/renewal-alerts`              | 200 `{ sent, failed }` · 401 `UNAUTHORIZED`                 |
 
 - La sesión viaja en la cookie `subtrack_session` (`HttpOnly`, `Secure`, `SameSite=Lax`), y en la base se guarda solo el hash del token.
@@ -81,6 +83,8 @@ src/
 - El checkout devuelve la URL de Stripe, pero el plan solo cambia con el webhook firmado: `checkout.session.completed` activa Pro y `customer.subscription.deleted` lo baja a Free. Un evento repetido o atrasado no tiene efecto ([ADR 0009](docs/adr/0009-limite-free-y-pagos-con-stripe.md)).
 - Las categorías son de Pro: en Free, crear, renombrar o asignar una categoría responde 403 `CATEGORIES_REQUIRE_PRO`. Listar y borrar categorías, sacarle la categoría a una suscripción y editarla sin cambiarla siguen disponibles.
 - Cada usuario Pro recibe un email por renovación cuando faltan N días o menos (3 por defecto, de 1 a 30). El job de avisos lo llama un cron con `Authorization: Bearer <CRON_SECRET>`, y correrlo de más no duplica avisos ([ADR 0010](docs/adr/0010-avisos-de-renovacion.md)).
+- La exportación devuelve todas las suscripciones en el orden del listado, como CSV RFC 4180 con BOM UTF-8 e importes en unidades (`10.99`), en cualquier plan. Las celdas que empiezan como una fórmula llevan un apóstrofo adelante, para que la planilla no las ejecute.
+- Borrar la cuenta pide `{ password }` y borra todos los datos del usuario. Si es Pro, primero cancela la suscripción en Stripe: si Stripe falla, la cuenta queda y se puede reintentar ([ADR 0011](docs/adr/0011-exportacion-csv-y-borrado-de-cuenta.md)).
 
 ### Estados de una suscripción
 
@@ -104,6 +108,7 @@ Una acción que no figura responde 409 `INVALID_TRANSITION`. Una suscripción pa
 8. [Totales del panel de gastos](docs/adr/0008-totales-del-panel-de-gastos.md)
 9. [Límite del plan Free y pagos con Stripe](docs/adr/0009-limite-free-y-pagos-con-stripe.md)
 10. [Avisos de renovación](docs/adr/0010-avisos-de-renovacion.md)
+11. [Exportación a CSV y borrado de cuenta](docs/adr/0011-exportacion-csv-y-borrado-de-cuenta.md)
 
 ## Cómo correrlo
 
@@ -163,8 +168,8 @@ Los tests de integración aplican las migraciones al schema `test` antes de corr
 
 | Tipo        | Cantidad | Qué cubren                                                                          |
 | ----------- | -------- | ----------------------------------------------------------------------------------- |
-| Unitarios   | 391      | Dominio (100 % líneas y ramas), casos de uso y adaptadores sin base ni red          |
-| Integración | 232      | Repositorios de Prisma, endpoints, autorización por endpoint y rendimiento (RNF-06) |
+| Unitarios   | 425      | Dominio (100 % líneas y ramas), casos de uso y adaptadores sin base ni red          |
+| Integración | 259      | Repositorios de Prisma, endpoints, autorización por endpoint y rendimiento (RNF-06) |
 | E2E         | 0        | —                                                                                   |
 
 ## Flujo de trabajo

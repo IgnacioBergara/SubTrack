@@ -3,6 +3,25 @@
 Todos los cambios relevantes de SubTrack se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [1.0.0] - 2026-12-03
+
+Primera versión completa: se suman la exportación de suscripciones a CSV y el borrado de cuenta, que cancela la suscripción Pro en Stripe.
+
+### Added
+
+- `GET /api/subscriptions/export`: descarga todas las suscripciones del usuario como CSV, en el mismo orden que el listado, en cualquier plan (RF-15).
+  - Columnas: `name`, `category`, `amount`, `currency`, `cycle`, `startDate`, `nextRenewal`, `monthlyCost` y `status`. No incluye ids internos.
+  - Los importes van en unidades con punto decimal (`10.99`). Las líneas terminan en CRLF y los campos con comas, comillas o saltos de línea van entre comillas (RFC 4180).
+  - Una celda que empieza con `=`, `+`, `-`, `@`, tabulación o retorno de carro lleva un apóstrofo adelante, para que la planilla no la ejecute como fórmula.
+  - Responde `text/csv; charset=utf-8` con BOM UTF-8 (para que Excel muestre bien los acentos), como adjunto `subtrack-suscripciones-AAAA-MM-DD.csv` y con `Cache-Control: no-store`.
+- `DELETE /api/account { password }`: borra la cuenta con todos sus datos (sesiones, suscripciones, categorías y avisos) y responde 204 con la cookie de sesión borrada (RF-16).
+  - Pide la contraseña actual: si no coincide, responde 403 `INVALID_PASSWORD` y no toca nada. Un body sin `password` de texto responde 400 `INVALID_BODY`.
+  - Si el usuario es Pro, primero cancela su suscripción en Stripe. Si Stripe falla, la cuenta queda intacta y el borrado se puede reintentar.
+  - Si Stripe ya no tiene la suscripción, se toma como cancelada.
+- El webhook de checkout guarda el id de la suscripción de Stripe junto con el plan, y se limpia al volver a Free (RF-16).
+- Migración `add_user_gateway_subscription_id`.
+- ADR 0011 (exportación a CSV y borrado de cuenta).
+
 ## [0.6.0] - 2026-12-03
 
 Avisos de renovación por email para el plan Pro, y categorías como función de Pro.
@@ -101,6 +120,9 @@ Primera release: el núcleo del dominio como funciones puras, sin framework ni b
 - Proyecto base: Next.js con TypeScript estricto, ESLint, Prettier, Vitest con umbrales de cobertura y CI en GitHub Actions.
 - ADRs iniciales en `docs/adr/`.
 
+[1.0.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.0.0
+[0.6.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v0.6.0
+[0.5.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v0.5.0
 [0.4.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v0.4.0
 [0.3.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v0.3.0
 [0.2.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v0.2.0

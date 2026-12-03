@@ -19,7 +19,7 @@ describe("handleBillingWebhook (RF-13)", () => {
   }
 
   function activated(occurredAt = EARLIER, userId = anaId): string {
-    return payload({ type: "pro_activated", userId, occurredAt });
+    return payload({ type: "pro_activated", userId, occurredAt, gatewaySubscriptionId: "sub_1" });
   }
 
   beforeEach(async () => {

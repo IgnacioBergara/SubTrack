@@ -1,5 +1,5 @@
 import { toIsoDate } from "@/domain/calendar-date";
-import { isSubscriptionStatus } from "@/domain/subscription";
+import { isSubscriptionStatus, type Subscription } from "@/domain/subscription";
 import type { Clock } from "./ports/clock";
 import type { SubscriptionRepository } from "./ports/subscription-repository";
 import { type SubscriptionView, toSubscriptionView } from "./subscription-view";
@@ -33,15 +33,20 @@ export function makeListSubscriptions({ subscriptions, clock }: ListSubscription
       return { ok: false, error: "STATUS_INVALID" };
     }
 
-    const today = toIsoDate(clock.now());
-    const views = (await subscriptions.findByUser(userId, { status, categoryId })).map(
-      (subscription) => toSubscriptionView(subscription, today),
-    );
-
-    // La próxima renovación depende de "hoy", así que el orden se calcula acá y no en la base.
-    // Las fechas ISO se comparan como texto; a igual fecha, el nombre deja el orden estable.
-    return { ok: true, subscriptions: views.sort(byNextRenewalThenName) };
+    const found = await subscriptions.findByUser(userId, { status, categoryId });
+    return { ok: true, subscriptions: toListedViews(found, toIsoDate(clock.now())) };
   };
+}
+
+/**
+ * RF-07: las vistas en el orden del listado. La próxima renovación depende de "hoy", así
+ * que el orden se calcula acá y no en la base. También lo usa la exportación (RF-15).
+ */
+export function toListedViews(found: Subscription[], today: string): SubscriptionView[] {
+  // Las fechas ISO se comparan como texto; a igual fecha, el nombre deja el orden estable.
+  return found
+    .map((subscription) => toSubscriptionView(subscription, today))
+    .sort(byNextRenewalThenName);
 }
 
 /** Más allá de cualquier fecha ISO: las que no se renuevan (RN-06) quedan al final. */

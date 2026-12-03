@@ -2,8 +2,10 @@ import { makeGetAlertSettings, makeUpdateAlertSettings } from "@/application/ale
 import { makeChangeSubscriptionStatus } from "@/application/change-subscription-status";
 import { makeCreateCategory } from "@/application/create-category";
 import { makeCreateSubscription } from "@/application/create-subscription";
+import { makeDeleteAccount } from "@/application/delete-account";
 import { makeDeleteCategory } from "@/application/delete-category";
 import { makeDeleteSubscription } from "@/application/delete-subscription";
+import { makeExportSubscriptions } from "@/application/export-subscriptions";
 import { makeGetExpenseDashboard } from "@/application/get-expense-dashboard";
 import { makeGetSessionUser } from "@/application/get-session-user";
 import { makeListCategories } from "@/application/list-categories";
@@ -66,6 +68,8 @@ function stripePayments(): StripePaymentGateway {
 const payments: PaymentGateway = {
   createCheckout: (request) => stripePayments().createCheckout(request),
   parseWebhook: (payload, signature) => stripePayments().parseWebhook(payload, signature),
+  cancelSubscription: (gatewaySubscriptionId) =>
+    stripePayments().cancelSubscription(gatewaySubscriptionId),
 };
 
 /** RNF-04: los secretos vienen solo de variables de entorno. */
@@ -86,6 +90,7 @@ export const createSubscription = makeCreateSubscription({
   clock,
 });
 export const listSubscriptions = makeListSubscriptions({ subscriptions, clock });
+export const exportSubscriptions = makeExportSubscriptions({ subscriptions, categories, clock });
 export const updateSubscription = makeUpdateSubscription({
   subscriptions,
   categories,
@@ -114,3 +119,4 @@ export const sendRenewalAlerts = makeSendRenewalAlerts({
 });
 export const getAlertSettings = makeGetAlertSettings({ users });
 export const updateAlertSettings = makeUpdateAlertSettings({ users });
+export const deleteAccount = makeDeleteAccount({ users, hasher, payments });

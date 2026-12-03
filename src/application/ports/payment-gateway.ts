@@ -12,12 +12,20 @@ export interface CheckoutSession {
  * Lo que la pasarela de pago informa, ya traducido a términos de SubTrack. El adaptador
  * convierte sus eventos a este formato (RNF-07).
  */
-export interface BillingEvent {
-  type: "pro_activated" | "pro_deactivated";
+/** Campos comunes a todo evento de la pasarela. */
+interface BillingEventBase {
   userId: string;
   /** Cuándo ocurrió en la pasarela; ordena los eventos aunque lleguen desordenados. */
   occurredAt: Date;
 }
+
+export type BillingEvent =
+  | (BillingEventBase & {
+      type: "pro_activated";
+      /** RF-16: id de la suscripción en la pasarela, para poder cancelarla después. */
+      gatewaySubscriptionId: string | null;
+    })
+  | (BillingEventBase & { type: "pro_deactivated" });
 
 /** event null: un evento auténtico que SubTrack no usa. */
 export type WebhookParseResult =

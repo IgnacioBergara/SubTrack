@@ -16,8 +16,16 @@ export interface UserRepository {
   /**
    * RF-13: cambia el plan solo si `occurredAt` es posterior al último cambio aplicado,
    * en la misma consulta que escribe. Así un evento repetido o atrasado no hace nada.
+   * RF-16: guarda junto con el plan el id de la suscripción en la pasarela (null al volver a Free).
    */
-  changePlanIfNewer(userId: string, plan: Plan, occurredAt: Date): Promise<PlanChangeOutcome>;
+  changePlanIfNewer(
+    userId: string,
+    plan: Plan,
+    occurredAt: Date,
+    gatewaySubscriptionId: string | null,
+  ): Promise<PlanChangeOutcome>;
+  /** RF-16: la suscripción Pro vigente en la pasarela, o null si no tiene. */
+  findGatewaySubscriptionId(userId: string): Promise<string | null>;
   /** RF-14: los usuarios Pro, que son los que reciben avisos, con su email y su N (RN-09). */
   findAlertRecipients(): Promise<AlertRecipient[]>;
   /** RF-14: el plan y el N del usuario, para mostrar su configuración de avisos. */

@@ -73,6 +73,7 @@ describe("registerUser", () => {
         findPlan: async () => "free",
         changePlanIfNewer: async () => "not_found",
         findAlertRecipients: async () => [],
+        findGatewaySubscriptionId: async () => null,
         findAlertSettings: async () => ({ plan: "free", alertDaysBefore: 3 }),
         updateAlertDaysBefore: async () => {},
       };
@@ -92,6 +93,7 @@ describe("registerUser", () => {
         findPlan: async () => "free",
         changePlanIfNewer: async () => "not_found",
         findAlertRecipients: async () => [],
+        findGatewaySubscriptionId: async () => null,
         findAlertSettings: async () => ({ plan: "free", alertDaysBefore: 3 }),
         updateAlertDaysBefore: async () => {},
       };

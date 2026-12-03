@@ -16,6 +16,8 @@ export class InMemoryUserRepository implements UserRepository {
   private readonly plans = new Map<string, Plan>();
   /** Instante del último cambio de plan aplicado, como users.plan_changed_at. */
   private readonly planChangedAt = new Map<string, Date>();
+  /** RF-16: suscripción en la pasarela, como users.gateway_subscription_id. */
+  private readonly gatewaySubscriptions = new Map<string, string | null>();
   /** RN-09: N de cada usuario; los que no figuran usan el valor por defecto, como en la base. */
   private readonly alertDaysBefore = new Map<string, number>();
   private nextId = 1;
@@ -39,13 +41,19 @@ export class InMemoryUserRepository implements UserRepository {
     userId: string,
     plan: Plan,
     occurredAt: Date,
+    gatewaySubscriptionId: string | null,
   ): Promise<PlanChangeOutcome> {
     if (!this.users.has(userId)) return "not_found";
     const last = this.planChangedAt.get(userId);
     if (last && last >= occurredAt) return "stale";
     this.plans.set(userId, plan);
     this.planChangedAt.set(userId, occurredAt);
+    this.gatewaySubscriptions.set(userId, gatewaySubscriptionId);
     return "changed";
+  }
+
+  async findGatewaySubscriptionId(userId: string): Promise<string | null> {
+    return this.gatewaySubscriptions.get(userId) ?? null;
   }
 
   async findAlertRecipients(): Promise<AlertRecipient[]> {

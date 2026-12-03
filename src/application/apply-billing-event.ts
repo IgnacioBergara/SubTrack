@@ -23,7 +23,8 @@ export interface ApplyBillingEventDeps {
 export function makeApplyBillingEvent({ users }: ApplyBillingEventDeps) {
   return async function applyBillingEvent(event: BillingEvent): Promise<ApplyBillingEventResult> {
     const plan = event.type === "pro_activated" ? "pro" : "free";
-    const outcome = await users.changePlanIfNewer(event.userId, plan, event.occurredAt);
+    // Pendiente (RF-16): guardar el id de la suscripción en la pasarela.
+    const outcome = await users.changePlanIfNewer(event.userId, plan, event.occurredAt, null);
     return RESULTS[outcome];
   };
 }

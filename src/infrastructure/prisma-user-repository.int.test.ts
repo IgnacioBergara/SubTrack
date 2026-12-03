@@ -56,7 +56,7 @@ describe("PrismaUserRepository", () => {
     });
 
     it("changes the plan of a user who never had a plan change", async () => {
-      expect(await users.changePlanIfNewer(id, "pro", EARLIER)).toBe("changed");
+      expect(await users.changePlanIfNewer(id, "pro", EARLIER, "sub_1")).toBe("changed");
       expect(await prisma.user.findUniqueOrThrow({ where: { id } })).toMatchObject({
         plan: "pro",
         planChangedAt: EARLIER,
@@ -64,9 +64,9 @@ describe("PrismaUserRepository", () => {
     });
 
     it("applies a newer change", async () => {
-      await users.changePlanIfNewer(id, "pro", EARLIER);
+      await users.changePlanIfNewer(id, "pro", EARLIER, "sub_1");
 
-      expect(await users.changePlanIfNewer(id, "free", LATER)).toBe("changed");
+      expect(await users.changePlanIfNewer(id, "free", LATER, null)).toBe("changed");
       expect(await users.findPlan(id)).toBe("free");
     });
 
@@ -74,17 +74,43 @@ describe("PrismaUserRepository", () => {
       ["the same instant", EARLIER],
       ["an older instant", new Date("2026-12-01T09:00:00.000Z")],
     ])("ignores a change from %s and keeps the plan", async (_case, occurredAt) => {
-      await users.changePlanIfNewer(id, "pro", EARLIER);
+      await users.changePlanIfNewer(id, "pro", EARLIER, "sub_1");
 
-      expect(await users.changePlanIfNewer(id, "free", occurredAt)).toBe("stale");
+      expect(await users.changePlanIfNewer(id, "free", occurredAt, null)).toBe("stale");
       expect(await prisma.user.findUniqueOrThrow({ where: { id } })).toMatchObject({
         plan: "pro",
         planChangedAt: EARLIER,
       });
     });
 
+    it("stores the gateway subscription together with the plan (RF-16)", async () => {
+      await users.changePlanIfNewer(id, "pro", EARLIER, "sub_ana");
+
+      expect(await users.findGatewaySubscriptionId(id)).toBe("sub_ana");
+    });
+
+    it("clears the gateway subscription when the user goes back to Free (RF-16)", async () => {
+      await users.changePlanIfNewer(id, "pro", EARLIER, "sub_ana");
+
+      await users.changePlanIfNewer(id, "free", LATER, null);
+
+      expect(await users.findGatewaySubscriptionId(id)).toBeNull();
+    });
+
+    it("keeps the gateway subscription when the change is stale (RF-16)", async () => {
+      await users.changePlanIfNewer(id, "pro", LATER, "sub_new");
+
+      await users.changePlanIfNewer(id, "pro", EARLIER, "sub_old");
+
+      expect(await users.findGatewaySubscriptionId(id)).toBe("sub_new");
+    });
+
+    it("has no gateway subscription before any plan change (RF-16)", async () => {
+      expect(await users.findGatewaySubscriptionId(id)).toBeNull();
+    });
+
     it("answers not_found for an unknown user", async () => {
-      expect(await users.changePlanIfNewer("user-404", "pro", EARLIER)).toBe("not_found");
+      expect(await users.changePlanIfNewer("user-404", "pro", EARLIER, "sub_1")).toBe("not_found");
     });
   });
 

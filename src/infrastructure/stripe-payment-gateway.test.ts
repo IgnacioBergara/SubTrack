@@ -124,12 +124,26 @@ describe("StripePaymentGateway (RF-13)", () => {
       mode: "subscription",
       payment_status: "paid",
       client_reference_id: "user-ana",
+      subscription: "sub_test_1",
     };
 
     it("turns a paid checkout into pro_activated for its user", () => {
       expect(parse(event("checkout.session.completed", completedCheckout))).toEqual({
         ok: true,
-        event: { type: "pro_activated", userId: "user-ana", occurredAt: new Date(CREATED * 1000) },
+        event: {
+          type: "pro_activated",
+          userId: "user-ana",
+          occurredAt: new Date(CREATED * 1000),
+          gatewaySubscriptionId: "sub_test_1",
+        },
+      });
+    });
+
+    it("keeps the gateway subscription empty when the checkout has none (RF-16)", () => {
+      const checkout = { ...completedCheckout, subscription: null };
+
+      expect(parse(event("checkout.session.completed", checkout))).toMatchObject({
+        event: { type: "pro_activated", gatewaySubscriptionId: null },
       });
     });
 

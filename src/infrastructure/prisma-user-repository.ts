@@ -45,7 +45,10 @@ export class PrismaUserRepository implements UserRepository {
     userId: string,
     plan: Plan,
     occurredAt: Date,
+    gatewaySubscriptionId: string | null,
   ): Promise<PlanChangeOutcome> {
+    // Pendiente (RF-16)
+    void gatewaySubscriptionId;
     // La condición de "más nuevo" va en el mismo UPDATE: dos entregas simultáneas del
     // mismo evento no pueden aplicarse las dos.
     const { count } = await this.prisma.user.updateMany({
@@ -60,6 +63,12 @@ export class PrismaUserRepository implements UserRepository {
     // No se tocó ninguna fila: o el usuario no existe, o ya tenía un cambio igual o más nuevo.
     const exists = await this.prisma.user.count({ where: { id: userId } });
     return exists ? "stale" : "not_found";
+  }
+
+  async findGatewaySubscriptionId(userId: string): Promise<string | null> {
+    // Pendiente (RF-16)
+    void userId;
+    throw new Error("Not implemented");
   }
 
   async findAlertRecipients(): Promise<AlertRecipient[]> {

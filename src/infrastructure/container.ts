@@ -7,6 +7,7 @@ import { makeDeleteCategory } from "@/application/delete-category";
 import { makeDeleteSubscription } from "@/application/delete-subscription";
 import { makeExportSubscriptions } from "@/application/export-subscriptions";
 import { makeGetExpenseDashboard } from "@/application/get-expense-dashboard";
+import { makeGetPlan } from "@/application/get-plan";
 import { makeGetSessionUser } from "@/application/get-session-user";
 import { makeListCategories } from "@/application/list-categories";
 import { makeListSubscriptions } from "@/application/list-subscriptions";
@@ -29,6 +30,7 @@ import { PrismaRenewalAlertRepository } from "./prisma-renewal-alert-repository"
 import { PrismaSessionRepository } from "./prisma-session-repository";
 import { PrismaSubscriptionRepository } from "./prisma-subscription-repository";
 import { PrismaUserRepository } from "./prisma-user-repository";
+import { stripeApiOptions } from "./stripe-api-base";
 import { StripePaymentGateway } from "./stripe-payment-gateway";
 import { SystemClock } from "./system-clock";
 
@@ -56,6 +58,8 @@ function stripePayments(): StripePaymentGateway {
     new Stripe(requiredEnv("STRIPE_SECRET_KEY"), {
       // El fetch global se busca en cada pedido; los tests de integración lo reemplazan.
       httpClient: Stripe.createFetchHttpClient((input, init) => fetch(input, init)),
+      // Solo en los E2E: apunta el SDK al doble local de Stripe (ADR 0012).
+      ...stripeApiOptions(process.env.STRIPE_API_BASE_URL),
     }),
     {
       webhookSecret: requiredEnv("STRIPE_WEBHOOK_SECRET"),
@@ -108,6 +112,7 @@ export const listCategories = makeListCategories({ categories });
 export const renameCategory = makeRenameCategory({ categories, users });
 export const deleteCategory = makeDeleteCategory({ categories });
 export const getExpenseDashboard = makeGetExpenseDashboard({ subscriptions, categories });
+export const getPlan = makeGetPlan({ users });
 export const startCheckout = makeStartCheckout({ users, payments });
 export const handleBillingWebhook = makeHandleBillingWebhook({ payments, users });
 export const sendRenewalAlerts = makeSendRenewalAlerts({

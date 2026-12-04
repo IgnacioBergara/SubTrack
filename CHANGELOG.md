@@ -3,6 +3,39 @@
 Todos los cambios relevantes de SubTrack se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [1.1.0] - 2026-12-04
+
+Pantallas: la app se usa desde el navegador de punta a punta, incluido el pago de Pro en modo test, y los flujos principales tienen tests E2E.
+
+### Added
+
+- `/register` y `/login`: registro e inicio de sesión. Al registrarse se inicia sesión directamente, y los errores del servidor se muestran en español. `/` lleva a las suscripciones, y sin sesión cualquier página protegida lleva al login (RF-04, RF-05).
+- `/subscriptions`, la pantalla principal (RF-06, RF-07, RF-11):
+  - panel de gastos con el total mensual, el total anual y el desglose por categoría, un bloque por moneda;
+  - formulario de alta. El importe se escribe en unidades ("10,99" o "10.99") y viaja en centavos;
+  - listado ordenado por próxima renovación, con filtro por estado.
+- Desde cada fila del listado se puede editar, pausar, reanudar, cancelar y borrar. Cancelar y borrar piden confirmación (RF-08, RF-09).
+- `/subscriptions/:id/edit`: edición con los datos precargados. Una suscripción ajena o inexistente responde 404 (RF-08, RNF-05).
+- `/billing`: el plan actual y su límite. En Free, los beneficios de Pro y el botón para pagarlo en el checkout de Stripe. Al volver del checkout se informa si el pago se confirmó, sigue en proceso o se canceló (RF-12, RF-13).
+- Los avisos del límite Free llevan a la pantalla de plan (RF-12).
+- Accesibilidad (RNF-12):
+  - formularios con etiquetas y `autocomplete`, que se completan con el teclado;
+  - foco visible en todos los controles y colores con contraste AA;
+  - errores en una región `role="alert"` y avisos con `role="status"`;
+  - tabla con caption y encabezados de fila.
+- Página 404 en español para toda la app.
+- Tests E2E con Playwright contra la app compilada y un Postgres real (RNF-03):
+  - 34 escenarios: registro, alta de suscripciones, gestión y upgrade a Pro;
+  - corren en el CI después del build, y si fallan publican el reporte;
+  - script `npm run test:e2e` y variable `E2E_DATABASE_URL`, en un schema `e2e` aparte.
+- Doble local de Stripe para los E2E: imita la API de checkout y la página de pago, y manda el webhook firmado con el secreto de test. La variable opcional `STRIPE_API_BASE_URL` apunta el SDK a ese doble.
+- Caso de uso `getPlan`.
+- ADR 0012 (E2E con un doble local de Stripe).
+
+### Changed
+
+- El layout pasa a `lang="es"`, con un solo tema claro.
+
 ## [1.0.0] - 2026-12-03
 
 Primera versión completa: se suman la exportación de suscripciones a CSV y el borrado de cuenta, que cancela la suscripción Pro en Stripe.
@@ -120,6 +153,7 @@ Primera release: el núcleo del dominio como funciones puras, sin framework ni b
 - Proyecto base: Next.js con TypeScript estricto, ESLint, Prettier, Vitest con umbrales de cobertura y CI en GitHub Actions.
 - ADRs iniciales en `docs/adr/`.
 
+[1.1.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.1.0
 [1.0.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.0.0
 [0.6.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v0.6.0
 [0.5.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v0.5.0

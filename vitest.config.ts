@@ -49,6 +49,8 @@ export default defineConfig({
         "src/**/*.test.ts",
         "src/**/*.d.ts",
         "src/app/**/*.tsx", // páginas y layouts: se prueban con E2E; los route handlers sí cuentan
+        "src/app/_ui/current-user.ts", // solo lo usan las páginas: también se prueba con E2E
+        "src/app/_ui/styles.ts", // clases de Tailwind, sin lógica
         "src/**/testing/**", // dobles de test: no son código de producción
         "src/**/ports/**", // solo interfaces y errores, sin lógica
       ],

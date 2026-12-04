@@ -13,8 +13,17 @@ SaaS para registrar suscripciones (streaming, software, hosting, gimnasio), ver 
 | v0.5    | Planes Free/Pro y pagos con Stripe (modo test)              | ✅ Publicada |
 | v0.6    | Avisos de renovación y categorías en Pro                    | ✅ Publicada |
 | v1.0    | Exportar CSV y eliminar cuenta                              | ✅ Publicada |
+| v1.1    | Pantallas y tests E2E, incluido el pago de Pro              | ✅ Publicada |
 
 Detalle en el [CHANGELOG](CHANGELOG.md).
+
+## Capturas
+
+![Mis suscripciones: panel de gastos por moneda, alta y listado con acciones](docs/screenshots/suscripciones.png)
+
+| Inicio de sesión                                | Plan                                                 |
+| ----------------------------------------------- | ---------------------------------------------------- |
+| ![Inicio de sesión](docs/screenshots/login.png) | ![Plan Free y pase a Pro](docs/screenshots/plan.png) |
 
 ## Stack
 
@@ -43,12 +52,25 @@ src/
 │   └── testing/                    Dobles en memoria para los tests unitarios
 ├── infrastructure/  Adaptadores: Prisma, bcrypt, node:crypto, Stripe, email al log, reloj.
 │   └── container.ts                Composition root: conecta casos de uso y adaptadores
-└── app/             Next.js: UI y route handlers en api/
+└── app/             Next.js: páginas, formularios y route handlers en api/
 ```
 
 - Cada capa solo depende de las de adentro: ESLint bloquea las importaciones en la dirección equivocada.
 - Las fechas de calendario son strings `YYYY-MM-DD` y "hoy" se recibe como parámetro. Los instantes vienen del `Clock` inyectado.
 - Los importes son enteros en centavos.
+
+### Pantallas
+
+| Página                    | Qué hace                                                                 |
+| ------------------------- | ------------------------------------------------------------------------ |
+| `/register`, `/login`     | Registro (con inicio de sesión directo) e inicio de sesión               |
+| `/subscriptions`          | Panel de gastos, alta, listado con filtro por estado y acciones por fila |
+| `/subscriptions/:id/edit` | Edición con los datos precargados; una suscripción ajena es un 404       |
+| `/billing`                | Plan actual y pase a Pro con el checkout de Stripe                       |
+
+- Las páginas son server components que llaman a los casos de uso con el usuario de la sesión. Sin sesión llevan al login.
+- Los formularios llaman a la API: las reglas las valida el servidor y la interfaz traduce los códigos de error a español.
+- Accesibilidad (RNF-12): etiquetas en todos los campos, uso completo con teclado, foco visible, contraste AA, errores en `role="alert"`.
 
 ### API
 
@@ -109,6 +131,7 @@ Una acción que no figura responde 409 `INVALID_TRANSITION`. Una suscripción pa
 9. [Límite del plan Free y pagos con Stripe](docs/adr/0009-limite-free-y-pagos-con-stripe.md)
 10. [Avisos de renovación](docs/adr/0010-avisos-de-renovacion.md)
 11. [Exportación a CSV y borrado de cuenta](docs/adr/0011-exportacion-csv-y-borrado-de-cuenta.md)
+12. [E2E con un doble local de Stripe](docs/adr/0012-e2e-con-un-doble-local-de-stripe.md)
 
 ## Cómo correrlo
 
@@ -159,6 +182,7 @@ npm test                  # tests unitarios, sin base de datos
 npm run test:watch        # modo TDD
 npm run test:integration  # contra Postgres, en el schema "test" (necesita db:up)
 npm run test:coverage     # unitarios + integración con cobertura (dominio >= 90 %, global >= 80 %)
+npm run test:e2e          # Playwright contra la app compilada (necesita db:up; la primera vez: npx playwright install chromium)
 npm run lint
 npm run typecheck
 npm run format:check
@@ -166,11 +190,13 @@ npm run format:check
 
 Los tests de integración aplican las migraciones al schema `test` antes de correr, así nunca tocan los datos de desarrollo. En el CI corren contra un servicio de Postgres.
 
+Los E2E compilan la app y la levantan en el puerto 3100, con un schema `e2e` propio. Para el pago levantan un doble local de Stripe en el puerto 3101: la app crea el checkout contra él, el usuario paga en una página de prueba y el doble manda el webhook firmado. Así se prueba el flujo completo sin red ni credenciales ([ADR 0012](docs/adr/0012-e2e-con-un-doble-local-de-stripe.md)). En el CI corren después del build, y si fallan el reporte de Playwright queda como artifact.
+
 | Tipo        | Cantidad | Qué cubren                                                                          |
 | ----------- | -------- | ----------------------------------------------------------------------------------- |
-| Unitarios   | 425      | Dominio (100 % líneas y ramas), casos de uso y adaptadores sin base ni red          |
+| Unitarios   | 499      | Dominio (100 % líneas y ramas), casos de uso y adaptadores sin base ni red          |
 | Integración | 259      | Repositorios de Prisma, endpoints, autorización por endpoint y rendimiento (RNF-06) |
-| E2E         | 0        | —                                                                                   |
+| E2E         | 34       | Registro y login, alta y gestión de suscripciones, panel de gastos y upgrade a Pro  |
 
 ## Flujo de trabajo
 

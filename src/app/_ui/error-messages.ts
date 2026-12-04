@@ -10,6 +10,14 @@ const MESSAGES = new Map<string, string>([
   ["INVALID_CREDENTIALS", "Email o contraseña incorrectos."],
   ["INVALID_BODY", "Revisá los datos del formulario."],
   ["UNAUTHENTICATED", "Tu sesión venció. Volvé a iniciar sesión."],
+  ["NAME_REQUIRED", "Poné un nombre."],
+  // Propio del formulario: el importe escrito no se puede leer como número.
+  ["AMOUNT_INVALID", "Escribí el importe como un número, por ejemplo 10,99."],
+  ["AMOUNT_NOT_POSITIVE", "El importe tiene que ser mayor que 0."],
+  ["AMOUNT_NOT_INTEGER", "El importe admite hasta dos decimales."],
+  ["CYCLE_INVALID", "Elegí un ciclo de cobro."],
+  ["START_DATE_INVALID", "La fecha de inicio no es válida."],
+  ["CURRENCY_INVALID", "La moneda tiene que ser un código de 3 letras, como USD."],
 ]);
 
 /** El mensaje en español de un código de error de la API. */
@@ -18,17 +26,33 @@ export function errorMessage(code: string): string {
   return MESSAGES.get(code) ?? FALLBACK_MESSAGE;
 }
 
-/** Los mensajes de los `errors` de una respuesta de la API, sin repetir. */
+/**
+ * Los mensajes de los `errors` de una respuesta de la API, sin repetir. Si el plan no
+ * permite la acción, el servidor ya manda el mensaje de upgrade listo para mostrar (RF-12).
+ */
 export function errorMessagesFrom(body: unknown): string[] {
+  const upgrade = readUpgradeMessage(body);
+  if (upgrade) return [upgrade];
+
   const codes = readErrorCodes(body);
   if (codes.length === 0) return [FALLBACK_MESSAGE];
   return [...new Set(codes.map(errorMessage))];
 }
 
+function readField(body: unknown, field: string): unknown {
+  if (typeof body !== "object" || body === null) return undefined;
+  return (body as Record<string, unknown>)[field];
+}
+
 /** Los códigos de `{ errors: [...] }`; cualquier otra forma no trae ninguno. */
 function readErrorCodes(body: unknown): string[] {
-  if (typeof body !== "object" || body === null) return [];
-  const { errors } = body as Record<string, unknown>;
+  const errors = readField(body, "errors");
   if (!Array.isArray(errors)) return [];
   return errors.filter((code): code is string => typeof code === "string");
+}
+
+/** El texto de `{ upgrade: { message } }`, o null. */
+function readUpgradeMessage(body: unknown): string | null {
+  const message = readField(readField(body, "upgrade"), "message");
+  return typeof message === "string" ? message : null;
 }

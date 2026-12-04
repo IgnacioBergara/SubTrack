@@ -8,6 +8,7 @@ import { getExpenseDashboard, listSubscriptions } from "@/infrastructure/contain
 import { AppHeader } from "../_ui/app-header";
 import { currentUserId } from "../_ui/current-user";
 import { cycleLabel, formatDate, formatMoney, statusLabel } from "../_ui/format";
+import { ActionErrorsProvider, SubscriptionActions } from "./subscription-actions";
 import { SubscriptionForm } from "./subscription-form";
 
 export const metadata: Metadata = { title: "Mis suscripciones · SubTrack" };
@@ -60,7 +61,9 @@ export default async function SubscriptionsPage({ searchParams }: PageProps) {
             Listado
           </h2>
           <StatusFilter current={status} />
-          <SubscriptionsTable subscriptions={subscriptions} filtered={status !== null} />
+          <ActionErrorsProvider>
+            <SubscriptionsTable subscriptions={subscriptions} filtered={status !== null} />
+          </ActionErrorsProvider>
         </section>
       </main>
     </>
@@ -175,6 +178,9 @@ function SubscriptionsTable({
             <th scope="col" className="p-2">
               Estado
             </th>
+            <th scope="col" className="p-2">
+              Acciones
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -196,6 +202,13 @@ function SubscriptionsTable({
                   : "—"}
               </td>
               <td className="p-2">{statusLabel(subscription.status)}</td>
+              <td className="p-2">
+                <SubscriptionActions
+                  id={subscription.id}
+                  name={subscription.name}
+                  status={subscription.status}
+                />
+              </td>
             </tr>
           ))}
         </tbody>

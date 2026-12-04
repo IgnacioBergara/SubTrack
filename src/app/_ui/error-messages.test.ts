@@ -17,6 +17,8 @@ describe("errorMessage", () => {
     ["CYCLE_INVALID", "Elegí un ciclo de cobro."],
     ["START_DATE_INVALID", "La fecha de inicio no es válida."],
     ["CURRENCY_INVALID", "La moneda tiene que ser un código de 3 letras, como USD."],
+    ["NOT_FOUND", "Esa suscripción ya no existe."],
+    ["INVALID_TRANSITION", "Esa acción no se puede hacer con el estado actual de la suscripción."],
   ])("explains %s in Spanish", (code, message) => {
     expect(errorMessage(code)).toBe(message);
   });

@@ -1,24 +1,21 @@
 /**
- * Los errores de un formulario. La región queda siempre montada, para que los lectores
- * de pantalla anuncien los mensajes cuando aparecen (RNF-12).
+ * Los errores de un formulario o de una acción. Se monta solo cuando hay errores: un
+ * role="alert" que aparece con texto lo anuncian los lectores de pantalla (RNF-12), y así
+ * una página nunca muestra dos avisos vacíos a la vez.
  */
 export function FormErrors({ errors }: { errors: string[] }) {
+  if (errors.length === 0) return null;
+
   return (
     <div
       role="alert"
-      className={
-        errors.length > 0
-          ? "rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800"
-          : ""
-      }
+      className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800"
     >
-      {errors.length > 0 && (
-        <ul className="flex flex-col gap-1">
-          {errors.map((message) => (
-            <li key={message}>{message}</li>
-          ))}
-        </ul>
-      )}
+      <ul className="flex flex-col gap-1">
+        {errors.map((message) => (
+          <li key={message}>{message}</li>
+        ))}
+      </ul>
     </div>
   );
 }

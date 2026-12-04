@@ -37,6 +37,13 @@ export function statusLabel(status: SubscriptionStatus): string {
   return STATUS_LABELS[status];
 }
 
+/** RF-08: el importe en centavos como lo escribe el usuario, para precargar la edición. */
+export function amountInputValue(cents: number): string {
+  // Pendiente (RF-08)
+  void cents;
+  throw new Error("Not implemented");
+}
+
 /** Unidades y hasta dos decimales, con coma o punto. Sin signo ni separador de miles. */
 const AMOUNT_PATTERN = /^(\d+)(?:[.,](\d{1,2}))?$/;
 

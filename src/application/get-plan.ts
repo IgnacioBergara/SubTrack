@@ -1,4 +1,4 @@
-import type { Plan } from "@/domain/plan-limit";
+import { FREE_PLAN_ACTIVE_LIMIT, type Plan } from "@/domain/plan-limit";
 import type { UserRepository } from "./ports/user-repository";
 
 /** RF-12: el plan del usuario y cuántas suscripciones activas permite (null = sin límite). */
@@ -14,8 +14,7 @@ export interface GetPlanDeps {
 /** RF-12 / RF-13: el plan del usuario autenticado, para la pantalla de plan. */
 export function makeGetPlan({ users }: GetPlanDeps) {
   return async function getPlan({ userId }: { userId: string }): Promise<PlanSummary> {
-    // Pendiente (RF-13)
-    void [users, userId];
-    throw new Error("Not implemented");
+    const plan = await users.findPlan(userId);
+    return { plan, activeSubscriptionLimit: plan === "free" ? FREE_PLAN_ACTIVE_LIMIT : null };
   };
 }

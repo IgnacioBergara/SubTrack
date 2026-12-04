@@ -17,6 +17,8 @@ import { buttonClass, inputClass, labelClass } from "../_ui/styles";
 export function SubscriptionForm({ subscription }: { subscription?: SubscriptionView }) {
   const router = useRouter();
   const [errors, setErrors] = useState<string[]>([]);
+  // RF-12: un 403 es siempre del plan; el aviso suma el link al plan Pro.
+  const [upgrade, setUpgrade] = useState(false);
   const [pending, setPending] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -27,11 +29,13 @@ export function SubscriptionForm({ subscription }: { subscription?: Subscription
     const amountCents = toCents(String(form.get("amount")));
     if (amountCents === null) {
       setErrors([errorMessage("AMOUNT_INVALID")]);
+      setUpgrade(false);
       return;
     }
 
     setPending(true);
     setErrors([]);
+    setUpgrade(false);
     try {
       const response = await fetch(
         subscription ? `/api/subscriptions/${subscription.id}` : "/api/subscriptions",
@@ -48,6 +52,7 @@ export function SubscriptionForm({ subscription }: { subscription?: Subscription
         },
       );
       if (!response.ok) {
+        setUpgrade(response.status === 403);
         setErrors(errorMessagesFrom(await response.json().catch(() => null)));
         return;
       }
@@ -141,7 +146,7 @@ export function SubscriptionForm({ subscription }: { subscription?: Subscription
       </div>
 
       <div className="sm:col-span-2">
-        <FormErrors errors={errors} />
+        <FormErrors errors={errors} upgrade={upgrade} />
       </div>
 
       <div className="sm:col-span-2">

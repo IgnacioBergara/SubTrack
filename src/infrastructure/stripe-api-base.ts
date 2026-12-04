@@ -10,7 +10,26 @@ export interface StripeApiOptions {
  * uno local); sin ella, con la API real. Una URL que no sirve es un error de configuración.
  */
 export function stripeApiOptions(baseUrl: string | undefined): StripeApiOptions {
-  // Pendiente (RF-13)
-  void baseUrl;
-  throw new Error("Not implemented");
+  if (!baseUrl) return {};
+
+  const url = URL.canParse(baseUrl) ? new URL(baseUrl) : null;
+  // El SDK solo cambia protocolo, host y puerto: una ruta se perdería sin aviso.
+  if (!url || !isApiProtocol(url.protocol) || url.pathname !== "/") {
+    throw new Error(
+      `STRIPE_API_BASE_URL must be an http(s) origin without a path, got "${baseUrl}"`,
+    );
+  }
+
+  const protocol = url.protocol === "http:" ? "http" : "https";
+  return {
+    protocol,
+    host: url.hostname,
+    port: url.port ? Number(url.port) : DEFAULT_PORTS[protocol],
+  };
+}
+
+const DEFAULT_PORTS = { http: 80, https: 443 } as const;
+
+function isApiProtocol(protocol: string): boolean {
+  return protocol === "http:" || protocol === "https:";
 }

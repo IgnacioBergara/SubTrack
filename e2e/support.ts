@@ -1,4 +1,5 @@
-import type { APIRequestContext, Page } from "@playwright/test";
+import { type APIRequestContext, expect, type Page } from "@playwright/test";
+import { FAKE_STRIPE_PORT } from "../tests/e2e/environment";
 
 export const PASSWORD = "s3cret-pass";
 
@@ -37,6 +38,7 @@ export interface NewSubscription {
   cycle: "weekly" | "monthly" | "quarterly" | "yearly";
   startDate: string;
   currency?: string;
+  categoryId?: string;
 }
 
 /** Crea una suscripción por la API, para preparar los tests. Devuelve su id. */
@@ -52,4 +54,25 @@ export async function createSubscriptionByApi(
   }
   const { subscription: created } = (await response.json()) as { subscription: { id: string } };
   return created.id;
+}
+
+/** Crea una categoría por la API (requiere Pro). Devuelve su id. */
+export async function createCategoryByApi(page: Page, name: string): Promise<string> {
+  const response = await page.request.post("/api/categories", { data: { name } });
+  if (response.status() !== 201) {
+    throw new Error(`Could not create category ${name}: ${response.status()}`);
+  }
+  const { category } = (await response.json()) as { category: { id: string } };
+  return category.id;
+}
+
+const FAKE_CHECKOUT = new RegExp(`^http://localhost:${FAKE_STRIPE_PORT}/pay/`);
+
+/** Pasa la cuenta a Pro por el checkout del doble de Stripe (ADR 0012). */
+export async function upgradeToPro(page: Page): Promise<void> {
+  await page.goto("/billing");
+  await page.getByRole("button", { name: "Pasar a Pro" }).click();
+  await expect(page).toHaveURL(FAKE_CHECKOUT);
+  await page.getByRole("button", { name: "Pagar" }).click();
+  await expect(page).toHaveURL("/billing?checkout=success");
 }

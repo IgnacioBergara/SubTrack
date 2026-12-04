@@ -1,11 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
 import { toIsoDate } from "../src/domain/calendar-date";
-import { FAKE_STRIPE_PORT } from "../tests/e2e/environment";
-import { createSubscriptionByApi, loginAsNewUser, PASSWORD } from "./support";
+import { createSubscriptionByApi, loginAsNewUser, PASSWORD, upgradeToPro } from "./support";
 
 const TODAY = toIsoDate(new Date());
-const FAKE_CHECKOUT = new RegExp(`^http://localhost:${FAKE_STRIPE_PORT}/pay/`);
 
 /** El aviso de errores de la página. Next suma otro role="alert" fuera de main para anunciar cambios de ruta. */
 function formAlert(page: Page) {
@@ -18,15 +16,6 @@ function alertsSection(page: Page) {
 
 function deleteSection(page: Page) {
   return page.getByRole("region", { name: "Borrar la cuenta" });
-}
-
-/** Pasa la cuenta a Pro por el checkout del doble de Stripe (ADR 0012). */
-async function upgradeToPro(page: Page) {
-  await page.goto("/billing");
-  await page.getByRole("button", { name: "Pasar a Pro" }).click();
-  await expect(page).toHaveURL(FAKE_CHECKOUT);
-  await page.getByRole("button", { name: "Pagar" }).click();
-  await expect(page).toHaveURL("/billing?checkout=success");
 }
 
 test.describe("account page (RF-14, RF-15, RF-16)", () => {

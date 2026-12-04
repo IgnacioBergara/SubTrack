@@ -1,8 +1,9 @@
-/** Pendiente (RF-05): inicio de sesión. */
-export default function Page() {
-  return (
-    <main>
-      <h1>Pendiente</h1>
-    </main>
-  );
+import type { Metadata } from "next";
+import { AuthForm } from "../_ui/auth-form";
+
+export const metadata: Metadata = { title: "Iniciar sesión · SubTrack" };
+
+/** RF-05: inicio de sesión. */
+export default function LoginPage() {
+  return <AuthForm mode="login" />;
 }

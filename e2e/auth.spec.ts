@@ -6,6 +6,11 @@ async function fillCredentials(page: Page, email: string, password = PASSWORD) {
   await page.getByLabel("Contraseña").fill(password);
 }
 
+/** El aviso de errores del formulario. Next suma otro role="alert" fuera de main para anunciar cambios de ruta. */
+function formAlert(page: Page) {
+  return page.getByRole("main").getByRole("alert");
+}
+
 test.describe("registration and login (RF-04, RF-05)", () => {
   test("registers and lands on the subscriptions page logged in", async ({ page }) => {
     await page.goto("/register");
@@ -21,7 +26,7 @@ test.describe("registration and login (RF-04, RF-05)", () => {
     await fillCredentials(page, "ana", "corta");
     await page.getByRole("button", { name: "Crear cuenta" }).click();
 
-    const alert = page.getByRole("alert");
+    const alert = formAlert(page);
     await expect(alert).toContainText("El email no es válido.");
     await expect(alert).toContainText("La contraseña debe tener al menos 8 caracteres.");
     await expect(page).toHaveURL("/register");
@@ -35,7 +40,7 @@ test.describe("registration and login (RF-04, RF-05)", () => {
     await fillCredentials(page, email);
     await page.getByRole("button", { name: "Crear cuenta" }).click();
 
-    await expect(page.getByRole("alert")).toHaveText("Ya existe una cuenta con ese email.");
+    await expect(formAlert(page)).toHaveText("Ya existe una cuenta con ese email.");
   });
 
   test("logs in with an existing account", async ({ page, request }) => {
@@ -57,7 +62,7 @@ test.describe("registration and login (RF-04, RF-05)", () => {
     await fillCredentials(page, email, "not-my-pass");
     await page.getByRole("button", { name: "Iniciar sesión" }).click();
 
-    await expect(page.getByRole("alert")).toHaveText("Email o contraseña incorrectos.");
+    await expect(formAlert(page)).toHaveText("Email o contraseña incorrectos.");
     await expect(page).toHaveURL("/login");
   });
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { errorMessagesFrom, FALLBACK_MESSAGE } from "./error-messages";
+import { FormErrors } from "./form-errors";
 import { buttonClass, inputClass, labelClass } from "./styles";
 
 type Mode = "register" | "login";
@@ -112,23 +113,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
           {mode === "register" && <p className="text-sm text-gray-700">Al menos 8 caracteres.</p>}
         </div>
 
-        {/* Siempre montado, para que los lectores de pantalla anuncien los errores al aparecer. */}
-        <div
-          role="alert"
-          className={
-            errors.length > 0
-              ? "rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-800"
-              : ""
-          }
-        >
-          {errors.length > 0 && (
-            <ul className="flex flex-col gap-1">
-              {errors.map((message) => (
-                <li key={message}>{message}</li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <FormErrors errors={errors} />
 
         <button type="submit" disabled={pending} className={buttonClass}>
           {copy.submit}

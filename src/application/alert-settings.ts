@@ -46,6 +46,7 @@ export function makeUpdateAlertSettings({ users }: AlertSettingsDeps) {
   };
 }
 
-function toAlertSettings(stored: { plan: Plan; alertDaysBefore: number }): AlertSettings {
+/** El plan decide si los avisos llegan; N se guarda igual en cualquier plan. */
+export function toAlertSettings(stored: { plan: Plan; alertDaysBefore: number }): AlertSettings {
   return { alertDaysBefore: stored.alertDaysBefore, alertsEnabled: stored.plan === "pro" };
 }

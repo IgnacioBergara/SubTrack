@@ -19,6 +19,9 @@ export function AppHeader() {
           <Link href="/billing" className={navLinkClass}>
             Plan
           </Link>
+          <Link href="/account" className={navLinkClass}>
+            Cuenta
+          </Link>
         </nav>
         <LogoutButton />
       </div>

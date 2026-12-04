@@ -11,13 +11,13 @@ import { statusActionLabel, statusActionsFor } from "../_ui/status-actions";
 import { secondaryButtonClass } from "../_ui/styles";
 
 /** Un solo aviso para las acciones de todas las filas, arriba de la tabla. */
-const ShowErrors = createContext<(errors: string[]) => void>(() => {});
+const ShowErrors = createContext<(errors: string[], upgrade?: boolean) => void>(() => {});
 
 export function ActionErrorsProvider({ children }: { children: ReactNode }) {
-  const [errors, setErrors] = useState<string[]>([]);
+  const [notice, setNotice] = useState({ errors: [] as string[], upgrade: false });
   return (
-    <ShowErrors.Provider value={setErrors}>
-      <FormErrors errors={errors} />
+    <ShowErrors.Provider value={(errors, upgrade = false) => setNotice({ errors, upgrade })}>
+      <FormErrors errors={notice.errors} upgrade={notice.upgrade} />
       {children}
     </ShowErrors.Provider>
   );
@@ -51,7 +51,11 @@ export function SubscriptionActions({
     try {
       const response = await request();
       if (!response.ok) {
-        showErrors(errorMessagesFrom(await response.json().catch(() => null)));
+        // RF-12: un 403 es siempre del plan; el aviso suma el link al plan Pro.
+        showErrors(
+          errorMessagesFrom(await response.json().catch(() => null)),
+          response.status === 403,
+        );
         return;
       }
       showErrors([]);

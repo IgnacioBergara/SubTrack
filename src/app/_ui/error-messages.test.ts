@@ -10,6 +10,13 @@ describe("errorMessage", () => {
     ["INVALID_CREDENTIALS", "Email o contraseña incorrectos."],
     ["INVALID_BODY", "Revisá los datos del formulario."],
     ["UNAUTHENTICATED", "Tu sesión venció. Volvé a iniciar sesión."],
+    ["NAME_REQUIRED", "Poné un nombre."],
+    ["AMOUNT_INVALID", "Escribí el importe como un número, por ejemplo 10,99."],
+    ["AMOUNT_NOT_POSITIVE", "El importe tiene que ser mayor que 0."],
+    ["AMOUNT_NOT_INTEGER", "El importe admite hasta dos decimales."],
+    ["CYCLE_INVALID", "Elegí un ciclo de cobro."],
+    ["START_DATE_INVALID", "La fecha de inicio no es válida."],
+    ["CURRENCY_INVALID", "La moneda tiene que ser un código de 3 letras, como USD."],
   ])("explains %s in Spanish", (code, message) => {
     expect(errorMessage(code)).toBe(message);
   });
@@ -28,6 +35,23 @@ describe("errorMessagesFrom", () => {
     expect(errorMessagesFrom({ errors: ["EMAIL_INVALID", "PASSWORD_TOO_SHORT"] })).toEqual([
       "El email no es válido.",
       "La contraseña debe tener al menos 8 caracteres.",
+    ]);
+  });
+
+  it("shows the upgrade message of a plan limit as the server wrote it (RF-12)", () => {
+    const body = {
+      errors: ["FREE_PLAN_LIMIT_REACHED"],
+      upgrade: { plan: "pro", message: "El plan Free permite hasta 5 suscripciones activas." },
+    };
+
+    expect(errorMessagesFrom(body)).toEqual([
+      "El plan Free permite hasta 5 suscripciones activas.",
+    ]);
+  });
+
+  it("ignores an upgrade without a text message", () => {
+    expect(errorMessagesFrom({ errors: ["EMAIL_TAKEN"], upgrade: { message: 5 } })).toEqual([
+      "Ya existe una cuenta con ese email.",
     ]);
   });
 

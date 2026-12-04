@@ -3,9 +3,7 @@ import type { SubscriptionStatus } from "@/domain/subscription";
 
 /** Un importe en centavos con su moneda, con coma decimal (ADR 0003). Igual que en los mails. */
 export function formatMoney(cents: number, currency: string): string {
-  const units = Math.floor(cents / 100);
-  const decimals = String(cents % 100).padStart(2, "0");
-  return `${units},${decimals} ${currency}`;
+  return `${amountInputValue(cents)} ${currency}`;
 }
 
 /** Una fecha ISO de calendario como día/mes/año (ADR 0002). */
@@ -39,9 +37,9 @@ export function statusLabel(status: SubscriptionStatus): string {
 
 /** RF-08: el importe en centavos como lo escribe el usuario, para precargar la edición. */
 export function amountInputValue(cents: number): string {
-  // Pendiente (RF-08)
-  void cents;
-  throw new Error("Not implemented");
+  const units = Math.floor(cents / 100);
+  const decimals = String(cents % 100).padStart(2, "0");
+  return `${units},${decimals}`;
 }
 
 /** Unidades y hasta dos decimales, con coma o punto. Sin signo ni separador de miles. */

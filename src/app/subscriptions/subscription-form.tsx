@@ -2,17 +2,19 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import type { SubscriptionView } from "@/application/subscription-view";
 import { BILLING_CYCLES } from "@/domain/billing-cycle";
 import { errorMessage, errorMessagesFrom, FALLBACK_MESSAGE } from "../_ui/error-messages";
 import { FormErrors } from "../_ui/form-errors";
-import { cycleLabel, toCents } from "../_ui/format";
+import { amountInputValue, cycleLabel, toCents } from "../_ui/format";
 import { buttonClass, inputClass, labelClass } from "../_ui/styles";
 
 /**
- * RF-06: alta de una suscripción contra la API. El importe se escribe en unidades y viaja
- * en centavos (ADR 0003); el resto de las reglas las valida el servidor (RNF-04).
+ * RF-06: alta de una suscripción contra la API. Con `subscription`, la edita (RF-08) y
+ * vuelve al listado. El importe se escribe en unidades y viaja en centavos (ADR 0003);
+ * el resto de las reglas las valida el servidor (RNF-04).
  */
-export function SubscriptionForm() {
+export function SubscriptionForm({ subscription }: { subscription?: SubscriptionView }) {
   const router = useRouter();
   const [errors, setErrors] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
@@ -31,22 +33,29 @@ export function SubscriptionForm() {
     setPending(true);
     setErrors([]);
     try {
-      const response = await fetch("/api/subscriptions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: String(form.get("name")),
-          amountCents,
-          currency: String(form.get("currency")),
-          cycle: String(form.get("cycle")),
-          startDate: String(form.get("startDate")),
-        }),
-      });
+      const response = await fetch(
+        subscription ? `/api/subscriptions/${subscription.id}` : "/api/subscriptions",
+        {
+          method: subscription ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: String(form.get("name")),
+            amountCents,
+            currency: String(form.get("currency")),
+            cycle: String(form.get("cycle")),
+            startDate: String(form.get("startDate")),
+          }),
+        },
+      );
       if (!response.ok) {
         setErrors(errorMessagesFrom(await response.json().catch(() => null)));
         return;
       }
-      formElement.reset();
+      if (subscription) {
+        router.push("/subscriptions");
+      } else {
+        formElement.reset();
+      }
       router.refresh();
     } catch {
       setErrors([FALLBACK_MESSAGE]);
@@ -61,7 +70,13 @@ export function SubscriptionForm() {
         <label htmlFor="name" className={labelClass}>
           Nombre
         </label>
-        <input id="name" name="name" required className={inputClass} />
+        <input
+          id="name"
+          name="name"
+          defaultValue={subscription?.name}
+          required
+          className={inputClass}
+        />
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor="amount" className={labelClass}>
@@ -71,6 +86,7 @@ export function SubscriptionForm() {
           id="amount"
           name="amount"
           inputMode="decimal"
+          defaultValue={subscription && amountInputValue(subscription.amountCents)}
           required
           aria-describedby="amount-hint"
           className={inputClass}
@@ -86,7 +102,7 @@ export function SubscriptionForm() {
         <input
           id="currency"
           name="currency"
-          defaultValue="USD"
+          defaultValue={subscription?.currency ?? "USD"}
           maxLength={3}
           autoCapitalize="characters"
           required
@@ -97,7 +113,12 @@ export function SubscriptionForm() {
         <label htmlFor="cycle" className={labelClass}>
           Ciclo
         </label>
-        <select id="cycle" name="cycle" defaultValue="monthly" className={inputClass}>
+        <select
+          id="cycle"
+          name="cycle"
+          defaultValue={subscription?.cycle ?? "monthly"}
+          className={inputClass}
+        >
           {BILLING_CYCLES.map((cycle) => (
             <option key={cycle} value={cycle}>
               {cycleLabel(cycle)}
@@ -109,7 +130,14 @@ export function SubscriptionForm() {
         <label htmlFor="startDate" className={labelClass}>
           Fecha de inicio
         </label>
-        <input id="startDate" name="startDate" type="date" required className={inputClass} />
+        <input
+          id="startDate"
+          name="startDate"
+          type="date"
+          defaultValue={subscription?.startDate}
+          required
+          className={inputClass}
+        />
       </div>
 
       <div className="sm:col-span-2">
@@ -118,7 +146,7 @@ export function SubscriptionForm() {
 
       <div className="sm:col-span-2">
         <button type="submit" disabled={pending} className={buttonClass}>
-          Agregar
+          {subscription ? "Guardar cambios" : "Agregar"}
         </button>
       </div>
     </form>

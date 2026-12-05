@@ -1,20 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import type { CategoryView } from "@/application/category-view";
 import type { DashboardCurrency } from "@/application/get-expense-dashboard";
 import type { SubscriptionView } from "@/application/subscription-view";
 import { isSubscriptionStatus, type SubscriptionStatus } from "@/domain/subscription";
-import { getExpenseDashboard, listSubscriptions } from "@/infrastructure/container";
+import {
+  getExpenseDashboard,
+  getPlan,
+  listCategories,
+  listSubscriptions,
+} from "@/infrastructure/container";
 import { AppHeader } from "../_ui/app-header";
 import { currentUserId } from "../_ui/current-user";
 import { cycleLabel, formatDate, formatMoney, statusLabel } from "../_ui/format";
+import { type SubscriptionFilters, subscriptionsHref } from "../_ui/subscriptions-href";
 import { ActionErrorsProvider, SubscriptionActions } from "./subscription-actions";
 import { SubscriptionForm } from "./subscription-form";
 
 export const metadata: Metadata = { title: "Mis suscripciones · SubTrack" };
 
 interface PageProps {
-  searchParams: Promise<{ status?: string | string[] }>;
+  searchParams: Promise<{ status?: string | string[]; categoryId?: string | string[] }>;
 }
 
 /** Filtros del listado (RF-07): sin estado muestra todas. */
@@ -30,16 +37,29 @@ export default async function SubscriptionsPage({ searchParams }: PageProps) {
   const userId = await currentUserId();
   if (!userId) redirect("/login");
 
-  // Un estado desconocido en la URL se ignora: se muestran todas.
-  const requested = (await searchParams).status;
-  const status =
-    typeof requested === "string" && isSubscriptionStatus(requested) ? requested : null;
-
-  const [listed, dashboard] = await Promise.all([
-    listSubscriptions({ userId, status: status ?? undefined }),
+  const [{ plan }, categories, dashboard] = await Promise.all([
+    getPlan({ userId }),
+    listCategories({ userId }),
     getExpenseDashboard({ userId }),
   ]);
+
+  // Un estado o una categoría desconocidos en la URL se ignoran: se muestran todas.
+  const query = await searchParams;
+  const status =
+    typeof query.status === "string" && isSubscriptionStatus(query.status) ? query.status : null;
+  const categoryId = categories.some(({ id }) => id === query.categoryId)
+    ? (query.categoryId as string)
+    : null;
+  const filters: SubscriptionFilters = { status, categoryId };
+
+  const listed = await listSubscriptions({
+    userId,
+    status: status ?? undefined,
+    categoryId: categoryId ?? undefined,
+  });
   const subscriptions = listed.ok ? listed.subscriptions : [];
+  // RF-12: asignar y filtrar por categoría es de Pro.
+  const pickable = plan === "pro" ? categories : [];
 
   return (
     <>
@@ -53,16 +73,21 @@ export default async function SubscriptionsPage({ searchParams }: PageProps) {
           <h2 id="new-subscription" className="text-lg font-semibold">
             Nueva suscripción
           </h2>
-          <SubscriptionForm />
+          <SubscriptionForm categories={pickable} />
         </section>
 
         <section aria-labelledby="list" className="flex flex-col gap-4">
           <h2 id="list" className="text-lg font-semibold">
             Listado
           </h2>
-          <StatusFilter current={status} />
+          <StatusFilter filters={filters} />
+          {pickable.length > 0 && <CategoryFilter filters={filters} categories={pickable} />}
           <ActionErrorsProvider>
-            <SubscriptionsTable subscriptions={subscriptions} filtered={status !== null} />
+            <SubscriptionsTable
+              subscriptions={subscriptions}
+              categories={categories}
+              filters={filters}
+            />
           </ActionErrorsProvider>
         </section>
       </main>
@@ -111,48 +136,87 @@ function Spending({ currencies }: { currencies: DashboardCurrency[] }) {
   );
 }
 
-function StatusFilter({ current }: { current: SubscriptionStatus | null }) {
+/** Un filtro del listado: cada link cambia un filtro y conserva el otro (RF-07). */
+function FilterNav({
+  label,
+  options,
+}: {
+  label: string;
+  options: { label: string; href: string; active: boolean }[];
+}) {
   return (
-    <nav aria-label="Filtrar por estado">
+    <nav aria-label={label}>
       <ul className="flex flex-wrap gap-2">
-        {STATUS_FILTERS.map(({ label, status }) => {
-          const active = status === current;
-          return (
-            <li key={label}>
-              <Link
-                href={status ? `/subscriptions?status=${status}` : "/subscriptions"}
-                aria-current={active ? "page" : undefined}
-                className={`rounded-full border px-3 py-1 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
-                  active
-                    ? "border-blue-700 bg-blue-700 text-white"
-                    : "border-gray-500 bg-white text-gray-900 hover:bg-gray-100"
-                }`}
-              >
-                {label}
-              </Link>
-            </li>
-          );
-        })}
+        {options.map((option) => (
+          <li key={option.href}>
+            <Link
+              href={option.href}
+              aria-current={option.active ? "page" : undefined}
+              className={`rounded-full border px-3 py-1 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700 ${
+                option.active
+                  ? "border-blue-700 bg-blue-700 text-white"
+                  : "border-gray-500 bg-white text-gray-900 hover:bg-gray-100"
+              }`}
+            >
+              {option.label}
+            </Link>
+          </li>
+        ))}
       </ul>
     </nav>
+  );
+}
+
+function StatusFilter({ filters }: { filters: SubscriptionFilters }) {
+  return (
+    <FilterNav
+      label="Filtrar por estado"
+      options={STATUS_FILTERS.map(({ label, status }) => ({
+        label,
+        href: subscriptionsHref({ ...filters, status }),
+        active: status === filters.status,
+      }))}
+    />
+  );
+}
+
+function CategoryFilter({
+  filters,
+  categories,
+}: {
+  filters: SubscriptionFilters;
+  categories: CategoryView[];
+}) {
+  const options = [{ id: null, name: "Todas las categorías" }, ...categories];
+  return (
+    <FilterNav
+      label="Filtrar por categoría"
+      options={options.map(({ id, name }) => ({
+        label: name,
+        href: subscriptionsHref({ ...filters, categoryId: id }),
+        active: id === filters.categoryId,
+      }))}
+    />
   );
 }
 
 /** RF-07: ordenadas por próxima renovación (el orden lo da el caso de uso). */
 function SubscriptionsTable({
   subscriptions,
-  filtered,
+  categories,
+  filters,
 }: {
   subscriptions: SubscriptionView[];
-  filtered: boolean;
+  categories: CategoryView[];
+  filters: SubscriptionFilters;
 }) {
   if (subscriptions.length === 0) {
-    return (
-      <p className="text-gray-700">
-        {filtered ? "No hay suscripciones con ese estado." : "Todavía no cargaste suscripciones."}
-      </p>
-    );
+    return <p className="text-gray-700">{emptyListMessage(filters)}</p>;
   }
+
+  // La columna aparece cuando hay categorías: sin ninguna, diría "Sin categoría" en cada fila.
+  const categoryNames = new Map(categories.map(({ id, name }) => [id, name]));
+  const showCategory = categories.length > 0;
 
   return (
     <div className="overflow-x-auto">
@@ -163,6 +227,11 @@ function SubscriptionsTable({
             <th scope="col" className="p-2">
               Nombre
             </th>
+            {showCategory && (
+              <th scope="col" className="p-2">
+                Categoría
+              </th>
+            )}
             <th scope="col" className="p-2">
               Importe
             </th>
@@ -189,6 +258,12 @@ function SubscriptionsTable({
               <th scope="row" className="p-2 font-medium">
                 {subscription.name}
               </th>
+              {showCategory && (
+                <td className="p-2">
+                  {(subscription.categoryId && categoryNames.get(subscription.categoryId)) ??
+                    "Sin categoría"}
+                </td>
+              )}
               <td className="p-2">
                 {formatMoney(subscription.amountCents, subscription.currency)}
               </td>
@@ -215,4 +290,10 @@ function SubscriptionsTable({
       </table>
     </div>
   );
+}
+
+function emptyListMessage({ status, categoryId }: SubscriptionFilters): string {
+  if (categoryId !== null) return "No hay suscripciones con esos filtros.";
+  if (status !== null) return "No hay suscripciones con ese estado.";
+  return "Todavía no cargaste suscripciones.";
 }

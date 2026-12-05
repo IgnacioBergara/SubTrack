@@ -7,7 +7,9 @@ export interface SubscriptionFilters {
 
 /** RF-07: el link al listado con sus filtros; null es "sin filtrar". */
 export function subscriptionsHref({ status, categoryId }: SubscriptionFilters): string {
-  void status;
-  void categoryId;
-  throw new Error("Not implemented");
+  const params = new URLSearchParams();
+  if (status) params.set("status", status);
+  if (categoryId) params.set("categoryId", categoryId);
+  const query = params.toString();
+  return query ? `/subscriptions?${query}` : "/subscriptions";
 }

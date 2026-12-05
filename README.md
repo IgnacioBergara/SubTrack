@@ -15,6 +15,7 @@ SaaS para registrar suscripciones (streaming, software, hosting, gimnasio), ver 
 | v1.0    | Exportar CSV y eliminar cuenta                              | ✅ Publicada |
 | v1.1    | Pantallas y tests E2E, incluido el pago de Pro              | ✅ Publicada |
 | v1.2    | Página de cuenta, categorías y filtro por categoría         | ✅ Publicada |
+| v1.3    | Despliegue en Vercel y Neon, avisos diarios automáticos     | ✅ Publicada |
 
 Detalle en el [CHANGELOG](CHANGELOG.md).
 
@@ -139,10 +140,11 @@ Una acción que no figura responde 409 `INVALID_TRANSITION`. Una suscripción pa
 10. [Avisos de renovación](docs/adr/0010-avisos-de-renovacion.md)
 11. [Exportación a CSV y borrado de cuenta](docs/adr/0011-exportacion-csv-y-borrado-de-cuenta.md)
 12. [E2E con un doble local de Stripe](docs/adr/0012-e2e-con-un-doble-local-de-stripe.md)
+13. [Despliegue en Vercel y Neon, con el cron en GitHub Actions](docs/adr/0013-despliegue-en-vercel-y-neon.md)
 
 ## Cómo correrlo
 
-Requiere Node 20+ y Docker.
+Requiere Node 22 o 24 y Docker.
 
 ```bash
 npm install
@@ -180,7 +182,37 @@ curl -X POST http://localhost:3000/api/jobs/renewal-alerts \
   -H "Authorization: Bearer $CRON_SECRET"
 ```
 
-En un despliegue sirve cualquier scheduler: el cron de la plataforma, un workflow programado de GitHub Actions o un cron del sistema. Correrlo más de una vez por día no manda avisos repetidos.
+En el despliegue lo dispara el workflow programado `renewal-alerts.yml` (ver [Despliegue](#despliegue)). Correrlo más de una vez por día no manda avisos repetidos.
+
+## Despliegue
+
+Producción corre en [Vercel](https://vercel.com) con Postgres en [Neon](https://neon.tech), y un workflow de GitHub Actions dispara los avisos una vez por día ([ADR 0013](docs/adr/0013-despliegue-en-vercel-y-neon.md)). Todo entra en los planes gratuitos, y el repo no tiene secretos: se cargan en cada servicio.
+
+1. **Base en Neon.** Creá un proyecto y copiá dos cadenas de conexión desde _Connect_:
+   - la **pooled** (el host tiene `-pooler`), para `DATABASE_URL`;
+   - la **directa** (sin `-pooler`), para `DIRECT_DATABASE_URL`. Las migraciones la necesitan.
+2. **App en Vercel.** Importá el repo de GitHub. Vercel detecta Next.js y usa el script `vercel-build`, que aplica las migraciones y después compila. En _Settings → Environment Variables_ cargá, solo para **Production**:
+
+   | Variable                | Valor                                                                |
+   | ----------------------- | -------------------------------------------------------------------- |
+   | `DATABASE_URL`          | Cadena pooled de Neon                                                |
+   | `DIRECT_DATABASE_URL`   | Cadena directa de Neon                                               |
+   | `APP_URL`               | La URL de producción, por ejemplo `https://subtrack.vercel.app`      |
+   | `CRON_SECRET`           | Un valor largo y aleatorio, por ejemplo de `openssl rand -base64 32` |
+   | `STRIPE_SECRET_KEY`     | `sk_test_...` del dashboard de Stripe en **Test mode**               |
+   | `STRIPE_PRICE_ID`       | `price_...` del producto Pro                                         |
+   | `STRIPE_WEBHOOK_SECRET` | `whsec_...` del endpoint del paso 3                                  |
+
+   Solo `main` se despliega (`vercel.json` apaga las demás ramas), y las variables son solo de Production: nada fuera de producción toca su base.
+
+3. **Webhook de Stripe.** En el dashboard, con **Test mode** activado, en _Developers → Webhooks_ agregá el endpoint `https://<tu-app>/api/billing/webhook` con los eventos `checkout.session.completed` y `customer.subscription.deleted`. Copiá su _signing secret_ en `STRIPE_WEBHOOK_SECRET` y volvé a desplegar, porque las variables nuevas se toman en el próximo despliegue.
+4. **Avisos diarios.** En GitHub, en _Settings → Secrets and variables → Actions_:
+   - en _Variables_, `APP_URL` con la misma URL de producción;
+   - en _Secrets_, `CRON_SECRET` con el mismo valor que en Vercel.
+
+   El workflow corre todos los días a las 12:00 UTC. Para probarlo, usá _Run workflow_ en la pestaña Actions: responde `{ "sent": …, "failed": … }`. Los mails se escriben en los logs de Vercel.
+
+5. **Probar el pago.** Registrate en la app, pasá a Pro con la tarjeta de prueba `4242 4242 4242 4242` y fijate que el plan cambie a Pro.
 
 ## Tests y calidad
 

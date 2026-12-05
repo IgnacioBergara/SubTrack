@@ -1,0 +1,32 @@
+name: Avisos de renovación
+
+# RF-14: una vez por día llama al job de avisos de la app desplegada (ADR 0013).
+# Correrlo de más no repite avisos (RN-09), así que un reintento manual es seguro.
+on:
+  schedule:
+    # 12:00 UTC, las 9:00 en Uruguay. GitHub puede demorar un poco los workflows programados.
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  renewal-alerts:
+    name: Disparar los avisos
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      # Variable del repositorio (no es secreta): la URL pública de la app.
+      APP_URL: ${{ vars.APP_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Llamar a POST /api/jobs/renewal-alerts
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::notice::Sin APP_URL o CRON_SECRET configurados: no hay despliegue al que avisar."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error --max-time 60 \
+            --retry 3 --retry-all-errors --retry-delay 10 \
+            -X POST "$APP_URL/api/jobs/renewal-alerts" \
+            -H "Authorization: Bearer $CRON_SECRET"

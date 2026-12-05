@@ -2,6 +2,13 @@
 
 SaaS para registrar suscripciones (streaming, software, hosting, gimnasio), ver cuánto se gasta por mes y cuándo se renueva cada una. Desarrollado con **TDD** y **GitFlow**.
 
+## Demo
+
+**https://sub-track-green.vercel.app**
+
+- Creá una cuenta con cualquier email: no se verifica y los avisos van al log, no a una casilla.
+- Stripe está en modo test. Para pasar a Pro, usá la tarjeta de prueba `4242 4242 4242 4242`, con cualquier fecha futura y cualquier CVC. No se cobra nada.
+
 ## Estado
 
 | Release | Contenido                                                   | Estado       |

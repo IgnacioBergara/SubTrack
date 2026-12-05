@@ -5,6 +5,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Added
+
+- Sección "Demo" en el README, con el enlace a la app publicada y la tarjeta de prueba de Stripe.
+
 ## [1.3.1] - 2026-12-05
 
 Hotfix: Vercel frenaba el primer despliegue porque la versión de Next.js tenía una vulnerabilidad crítica.

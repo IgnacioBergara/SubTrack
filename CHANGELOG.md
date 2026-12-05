@@ -3,6 +3,20 @@
 Todos los cambios relevantes de SubTrack se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [Unreleased]
+
+### Added
+
+- Despliegue en Vercel con Postgres en Neon ([ADR 0013](docs/adr/0013-despliegue-en-vercel-y-neon.md)):
+  - el script `vercel-build` aplica las migraciones (por la conexión directa si está `DIRECT_DATABASE_URL`) y después compila;
+  - `vercel.json` despliega solo `main`.
+- Workflow `renewal-alerts.yml`: dispara los avisos de renovación una vez por día contra la app desplegada (RF-14). Sin `APP_URL` o `CRON_SECRET` configurados, termina sin error.
+- Guía de despliegue en el README, con cada variable de entorno.
+
+### Changed
+
+- `engines.node` pasa a Node 22 o 24: Node 20 ya no tiene soporte.
+
 ## [1.2.1] - 2026-12-05
 
 Hotfix: en pantallas angostas, el encabezado se salía de la pantalla.
@@ -187,6 +201,7 @@ Primera release: el núcleo del dominio como funciones puras, sin framework ni b
 - Proyecto base: Next.js con TypeScript estricto, ESLint, Prettier, Vitest con umbrales de cobertura y CI en GitHub Actions.
 - ADRs iniciales en `docs/adr/`.
 
+[Unreleased]: https://github.com/IgnacioBergara/SubTrack/compare/v1.2.1...HEAD
 [1.2.1]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.2.1
 [1.2.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.2.0
 [1.1.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.1.0

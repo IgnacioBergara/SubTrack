@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import type { CategoryView } from "@/application/category-view";
 import type { SubscriptionView } from "@/application/subscription-view";
 import { BILLING_CYCLES } from "@/domain/billing-cycle";
 import { errorMessage, errorMessagesFrom, FALLBACK_MESSAGE } from "../_ui/error-messages";
@@ -12,9 +13,16 @@ import { buttonClass, inputClass, labelClass } from "../_ui/styles";
 /**
  * RF-06: alta de una suscripción contra la API. Con `subscription`, la edita (RF-08) y
  * vuelve al listado. El importe se escribe en unidades y viaja en centavos (ADR 0003);
- * el resto de las reglas las valida el servidor (RNF-04).
+ * el resto de las reglas las valida el servidor (RNF-04). Con `categories`, suma el selector
+ * de categoría (RF-10); sin ninguna, el campo no se manda y la categoría queda como estaba.
  */
-export function SubscriptionForm({ subscription }: { subscription?: SubscriptionView }) {
+export function SubscriptionForm({
+  subscription,
+  categories = [],
+}: {
+  subscription?: SubscriptionView;
+  categories?: CategoryView[];
+}) {
   const router = useRouter();
   const [errors, setErrors] = useState<string[]>([]);
   // RF-12: un 403 es siempre del plan; el aviso suma el link al plan Pro.
@@ -48,6 +56,7 @@ export function SubscriptionForm({ subscription }: { subscription?: Subscription
             currency: String(form.get("currency")),
             cycle: String(form.get("cycle")),
             startDate: String(form.get("startDate")),
+            ...(categories.length > 0 && { categoryId: String(form.get("categoryId")) || null }),
           }),
         },
       );
@@ -144,6 +153,26 @@ export function SubscriptionForm({ subscription }: { subscription?: Subscription
           className={inputClass}
         />
       </div>
+      {categories.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <label htmlFor="categoryId" className={labelClass}>
+            Categoría
+          </label>
+          <select
+            id="categoryId"
+            name="categoryId"
+            defaultValue={subscription?.categoryId ?? ""}
+            className={inputClass}
+          >
+            <option value="">Sin categoría</option>
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       <div className="sm:col-span-2">
         <FormErrors errors={errors} upgrade={upgrade} />

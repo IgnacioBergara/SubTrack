@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { listSubscriptions } from "@/infrastructure/container";
+import { getPlan, listCategories, listSubscriptions } from "@/infrastructure/container";
 import { AppHeader } from "../../../_ui/app-header";
 import { currentUserId } from "../../../_ui/current-user";
 import { SubscriptionForm } from "../../subscription-form";
@@ -19,7 +19,11 @@ export default async function EditSubscriptionPage({ params }: PageProps) {
 
   // Se busca entre las del usuario: una ajena nunca aparece, igual que en la API.
   const { id } = await params;
-  const listed = await listSubscriptions({ userId });
+  const [listed, { plan }, categories] = await Promise.all([
+    listSubscriptions({ userId }),
+    getPlan({ userId }),
+    listCategories({ userId }),
+  ]);
   const subscription = listed.ok ? listed.subscriptions.find((found) => found.id === id) : null;
   if (!subscription) notFound();
 
@@ -36,7 +40,11 @@ export default async function EditSubscriptionPage({ params }: PageProps) {
           </Link>
           <h1 className="mt-2 text-2xl font-bold text-gray-900">Editar {subscription.name}</h1>
         </div>
-        <SubscriptionForm subscription={subscription} />
+        {/* RF-12: asignar una categoría es de Pro. */}
+        <SubscriptionForm
+          subscription={subscription}
+          categories={plan === "pro" ? categories : []}
+        />
       </main>
     </>
   );

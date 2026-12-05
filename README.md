@@ -14,12 +14,17 @@ SaaS para registrar suscripciones (streaming, software, hosting, gimnasio), ver 
 | v0.6    | Avisos de renovación y categorías en Pro                    | ✅ Publicada |
 | v1.0    | Exportar CSV y eliminar cuenta                              | ✅ Publicada |
 | v1.1    | Pantallas y tests E2E, incluido el pago de Pro              | ✅ Publicada |
+| v1.2    | Página de cuenta, categorías y filtro por categoría         | ✅ Publicada |
 
 Detalle en el [CHANGELOG](CHANGELOG.md).
 
 ## Capturas
 
-![Mis suscripciones: panel de gastos por moneda, alta y listado con acciones](docs/screenshots/suscripciones.png)
+![Mis suscripciones: panel de gastos por moneda, alta con categoría y listado con filtros y acciones](docs/screenshots/suscripciones.png)
+
+| Categorías                                                               | Cuenta                                                                    |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| ![Categorías: alta, renombrar y borrar](docs/screenshots/categorias.png) | ![Cuenta: avisos, exportación CSV y borrado](docs/screenshots/cuenta.png) |
 
 | Inicio de sesión                                | Plan                                                 |
 | ----------------------------------------------- | ---------------------------------------------------- |
@@ -61,12 +66,14 @@ src/
 
 ### Pantallas
 
-| Página                    | Qué hace                                                                 |
-| ------------------------- | ------------------------------------------------------------------------ |
-| `/register`, `/login`     | Registro (con inicio de sesión directo) e inicio de sesión               |
-| `/subscriptions`          | Panel de gastos, alta, listado con filtro por estado y acciones por fila |
-| `/subscriptions/:id/edit` | Edición con los datos precargados; una suscripción ajena es un 404       |
-| `/billing`                | Plan actual y pase a Pro con el checkout de Stripe                       |
+| Página                    | Qué hace                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------- |
+| `/register`, `/login`     | Registro (con inicio de sesión directo) e inicio de sesión                            |
+| `/subscriptions`          | Panel de gastos, alta, listado con filtros por estado y categoría y acciones por fila |
+| `/subscriptions/:id/edit` | Edición con los datos precargados; una suscripción ajena es un 404                    |
+| `/categories`             | Crear, renombrar y borrar categorías (crear y renombrar, en Pro)                      |
+| `/billing`                | Plan actual y pase a Pro con el checkout de Stripe                                    |
+| `/account`                | Email, días de aviso de renovación, descarga del CSV y borrado de cuenta              |
 
 - Las páginas son server components que llaman a los casos de uso con el usuario de la sesión. Sin sesión llevan al login.
 - Los formularios llaman a la API: las reglas las valida el servidor y la interfaz traduce los códigos de error a español.
@@ -194,9 +201,9 @@ Los E2E compilan la app y la levantan en el puerto 3100, con un schema `e2e` pro
 
 | Tipo        | Cantidad | Qué cubren                                                                          |
 | ----------- | -------- | ----------------------------------------------------------------------------------- |
-| Unitarios   | 499      | Dominio (100 % líneas y ramas), casos de uso y adaptadores sin base ni red          |
+| Unitarios   | 518      | Dominio (100 % líneas y ramas), casos de uso y adaptadores sin base ni red          |
 | Integración | 259      | Repositorios de Prisma, endpoints, autorización por endpoint y rendimiento (RNF-06) |
-| E2E         | 34       | Registro y login, alta y gestión de suscripciones, panel de gastos y upgrade a Pro  |
+| E2E         | 69       | Registro y login, suscripciones y panel, categorías, upgrade a Pro y cuenta         |
 
 ## Flujo de trabajo
 

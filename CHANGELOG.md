@@ -3,6 +3,28 @@
 Todos los cambios relevantes de SubTrack se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [1.2.0] - 2026-12-05
+
+La interfaz queda completa: cada función de la API tiene su pantalla. Se suman la página de cuenta y la gestión de categorías, y el listado se puede filtrar por categoría.
+
+### Added
+
+- `/account`, la página de cuenta, con el link "Cuenta" en el encabezado:
+  - muestra el email de la cuenta;
+  - avisos de renovación (RF-14, RN-09): se elige cuántos días antes llega el aviso, de 1 a 30. A una cuenta Free le explica que los emails son de Pro, con link al plan;
+  - exportación: el link "Descargar CSV" baja todas las suscripciones (RF-15);
+  - borrado de cuenta con la contraseña actual y una confirmación. Si la cuenta es Pro, primero se cancela el cobro en Stripe. Después, el login confirma que la cuenta se borró (RF-16).
+- `/categories`, con el link "Categorías" en el encabezado (RF-10, RF-12):
+  - en Pro, crear categorías, renombrarlas en la misma fila y borrarlas con confirmación;
+  - en Free, el aviso de que las categorías son de Pro, con link al plan. Borrar sigue disponible en cualquier plan;
+  - los errores se muestran en español: nombre vacío, de más de 40 caracteres, repetido o categoría con suscripciones.
+- Categorías en las suscripciones (RF-07, RF-10):
+  - selector "Categoría" al crear y al editar, solo en Pro;
+  - columna "Categoría" en el listado cuando el usuario tiene categorías;
+  - filtro por categoría, solo en Pro, que se combina con el filtro por estado (`?status=…&categoryId=…`). Un `categoryId` ajeno en la URL se ignora.
+- Caso de uso `getAccount`: el email y la configuración de avisos, sin el hash de la contraseña.
+- 35 escenarios E2E nuevos (69 en total): página de cuenta y categorías.
+
 ## [1.1.0] - 2026-12-04
 
 Pantallas: la app se usa desde el navegador de punta a punta, incluido el pago de Pro en modo test, y los flujos principales tienen tests E2E.
@@ -153,6 +175,7 @@ Primera release: el núcleo del dominio como funciones puras, sin framework ni b
 - Proyecto base: Next.js con TypeScript estricto, ESLint, Prettier, Vitest con umbrales de cobertura y CI en GitHub Actions.
 - ADRs iniciales en `docs/adr/`.
 
+[1.2.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.2.0
 [1.1.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.1.0
 [1.0.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.0.0
 [0.6.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v0.6.0

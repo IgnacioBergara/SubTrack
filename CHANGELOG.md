@@ -3,6 +3,18 @@
 Todos los cambios relevantes de SubTrack se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto usa [versionado semántico](https://semver.org/lang/es/).
 
+## [1.2.1] - 2026-12-05
+
+Hotfix: en pantallas angostas, el encabezado se salía de la pantalla.
+
+### Fixed
+
+- En un celular, el encabezado de las páginas con sesión medía más que la pantalla: "Cuenta" y "Cerrar sesión" quedaban afuera y la página se desplazaba en horizontal. Ahora el menú baja a su propia fila y se parte en varias líneas, y un email largo en `/account` se corta donde haga falta. A 320 px ninguna página pide scroll horizontal (RNF-12, WCAG 1.4.10).
+
+### Added
+
+- Tests E2E de pantallas angostas (6 escenarios, 75 en total).
+
 ## [1.2.0] - 2026-12-05
 
 La interfaz queda completa: cada función de la API tiene su pantalla. Se suman la página de cuenta y la gestión de categorías, y el listado se puede filtrar por categoría.
@@ -175,6 +187,7 @@ Primera release: el núcleo del dominio como funciones puras, sin framework ni b
 - Proyecto base: Next.js con TypeScript estricto, ESLint, Prettier, Vitest con umbrales de cobertura y CI en GitHub Actions.
 - ADRs iniciales en `docs/adr/`.
 
+[1.2.1]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.2.1
 [1.2.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.2.0
 [1.1.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.1.0
 [1.0.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.0.0

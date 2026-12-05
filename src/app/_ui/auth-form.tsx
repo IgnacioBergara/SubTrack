@@ -41,7 +41,7 @@ function postJson(url: string, body: unknown): Promise<Response> {
  * sesión, así el usuario entra directo a sus suscripciones. Las reglas las valida el
  * servidor (RNF-04); el formulario solo muestra sus mensajes.
  */
-export function AuthForm({ mode }: { mode: Mode }) {
+export function AuthForm({ mode, notice }: { mode: Mode; notice?: string }) {
   const copy = COPY[mode];
   const router = useRouter();
   const [errors, setErrors] = useState<string[]>([]);
@@ -82,6 +82,15 @@ export function AuthForm({ mode }: { mode: Mode }) {
         <p className="text-sm font-semibold text-blue-800">SubTrack</p>
         <h1 className="text-2xl font-bold text-gray-900">{copy.title}</h1>
       </div>
+
+      {notice && (
+        <p
+          role="status"
+          className="rounded-md border border-blue-300 bg-blue-50 p-3 text-sm text-blue-900"
+        >
+          {notice}
+        </p>
+      )}
 
       {/* noValidate: las reglas y sus mensajes vienen del servidor, igual para todos los clientes. */}
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">

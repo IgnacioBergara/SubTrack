@@ -7,6 +7,7 @@ import { makeDeleteCategory } from "@/application/delete-category";
 import { makeDeleteSubscription } from "@/application/delete-subscription";
 import { makeExportSubscriptions } from "@/application/export-subscriptions";
 import { makeGetExpenseDashboard } from "@/application/get-expense-dashboard";
+import { makeGetAccount } from "@/application/get-account";
 import { makeGetPlan } from "@/application/get-plan";
 import { makeGetSessionUser } from "@/application/get-session-user";
 import { makeListCategories } from "@/application/list-categories";
@@ -113,6 +114,7 @@ export const renameCategory = makeRenameCategory({ categories, users });
 export const deleteCategory = makeDeleteCategory({ categories });
 export const getExpenseDashboard = makeGetExpenseDashboard({ subscriptions, categories });
 export const getPlan = makeGetPlan({ users });
+export const getAccount = makeGetAccount({ users });
 export const startCheckout = makeStartCheckout({ users, payments });
 export const handleBillingWebhook = makeHandleBillingWebhook({ payments, users });
 export const sendRenewalAlerts = makeSendRenewalAlerts({

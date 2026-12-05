@@ -16,8 +16,14 @@ export function AppHeader() {
           <Link href="/subscriptions" className={navLinkClass}>
             Mis suscripciones
           </Link>
+          <Link href="/categories" className={navLinkClass}>
+            Categorías
+          </Link>
           <Link href="/billing" className={navLinkClass}>
             Plan
+          </Link>
+          <Link href="/account" className={navLinkClass}>
+            Cuenta
           </Link>
         </nav>
         <LogoutButton />

@@ -19,6 +19,12 @@ describe("errorMessage", () => {
     ["CURRENCY_INVALID", "La moneda tiene que ser un código de 3 letras, como USD."],
     ["NOT_FOUND", "Esa suscripción ya no existe."],
     ["INVALID_TRANSITION", "Esa acción no se puede hacer con el estado actual de la suscripción."],
+    ["ALERT_DAYS_INVALID", "Elegí un número entero de días entre 1 y 30."],
+    ["INVALID_PASSWORD", "La contraseña no es correcta."],
+    ["NAME_TOO_LONG", "El nombre admite hasta 40 caracteres."],
+    ["NAME_TAKEN", "Ya tenés una categoría con ese nombre."],
+    ["CATEGORY_IN_USE", "Esa categoría tiene suscripciones. Sacáselas antes de borrarla."],
+    ["CATEGORY_NOT_FOUND", "Esa categoría ya no existe."],
   ])("explains %s in Spanish", (code, message) => {
     expect(errorMessage(code)).toBe(message);
   });

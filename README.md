@@ -15,6 +15,7 @@ SaaS para registrar suscripciones (streaming, software, hosting, gimnasio), ver 
 | v1.0    | Exportar CSV y eliminar cuenta                              | ✅ Publicada |
 | v1.1    | Pantallas y tests E2E, incluido el pago de Pro              | ✅ Publicada |
 | v1.2    | Página de cuenta, categorías y filtro por categoría         | ✅ Publicada |
+| v1.3    | Despliegue en Vercel y Neon, avisos diarios automáticos     | ✅ Publicada |
 
 Detalle en el [CHANGELOG](CHANGELOG.md).
 

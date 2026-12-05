@@ -5,6 +5,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-05
+
+Despliegue: la app queda lista para publicarse en Vercel con Postgres en Neon, y los avisos de renovación se disparan solos una vez por día.
+
 ### Added
 
 - Despliegue en Vercel con Postgres en Neon ([ADR 0013](docs/adr/0013-despliegue-en-vercel-y-neon.md)):
@@ -201,7 +205,8 @@ Primera release: el núcleo del dominio como funciones puras, sin framework ni b
 - Proyecto base: Next.js con TypeScript estricto, ESLint, Prettier, Vitest con umbrales de cobertura y CI en GitHub Actions.
 - ADRs iniciales en `docs/adr/`.
 
-[Unreleased]: https://github.com/IgnacioBergara/SubTrack/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/IgnacioBergara/SubTrack/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.3.0
 [1.2.1]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.2.1
 [1.2.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.2.0
 [1.1.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.1.0

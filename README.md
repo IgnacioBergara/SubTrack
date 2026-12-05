@@ -199,11 +199,11 @@ Los tests de integración aplican las migraciones al schema `test` antes de corr
 
 Los E2E compilan la app y la levantan en el puerto 3100, con un schema `e2e` propio. Para el pago levantan un doble local de Stripe en el puerto 3101: la app crea el checkout contra él, el usuario paga en una página de prueba y el doble manda el webhook firmado. Así se prueba el flujo completo sin red ni credenciales ([ADR 0012](docs/adr/0012-e2e-con-un-doble-local-de-stripe.md)). En el CI corren después del build, y si fallan el reporte de Playwright queda como artifact.
 
-| Tipo        | Cantidad | Qué cubren                                                                          |
-| ----------- | -------- | ----------------------------------------------------------------------------------- |
-| Unitarios   | 518      | Dominio (100 % líneas y ramas), casos de uso y adaptadores sin base ni red          |
-| Integración | 259      | Repositorios de Prisma, endpoints, autorización por endpoint y rendimiento (RNF-06) |
-| E2E         | 69       | Registro y login, suscripciones y panel, categorías, upgrade a Pro y cuenta         |
+| Tipo        | Cantidad | Qué cubren                                                                                      |
+| ----------- | -------- | ----------------------------------------------------------------------------------------------- |
+| Unitarios   | 518      | Dominio (100 % líneas y ramas), casos de uso y adaptadores sin base ni red                      |
+| Integración | 259      | Repositorios de Prisma, endpoints, autorización por endpoint y rendimiento (RNF-06)             |
+| E2E         | 75       | Registro y login, suscripciones y panel, categorías, upgrade a Pro, cuenta y pantallas angostas |
 
 ## Flujo de trabajo
 

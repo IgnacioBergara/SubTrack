@@ -26,7 +26,8 @@ export default async function AccountPage() {
       <main className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Cuenta</h1>
-          <p className="text-gray-700">{account.email}</p>
+          {/* Un email largo no tiene dónde cortarse: se parte donde haga falta. */}
+          <p className="break-all text-gray-700">{account.email}</p>
         </div>
 
         <section aria-labelledby="alerts" className={sectionClass}>

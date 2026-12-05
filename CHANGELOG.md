@@ -5,6 +5,18 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-05
+
+Hotfix: Vercel frenaba el primer despliegue porque la versión de Next.js tenía una vulnerabilidad crítica.
+
+### Security
+
+- Next.js y `eslint-config-next` pasan de 15.5.4 a 15.5.29, el último parche de la rama 15.5. La 15.5.4 está afectada por [CVE-2025-66478](https://vercel.link/CVE-2025-66478), una ejecución remota de código en los React Server Components, y Vercel no publica builds con esa versión.
+
+### Fixed
+
+- `vercel.json` desplegaba igual las ramas con barra, como `hotfix/1.3.1`: el patrón `*` de minimatch no cruza `/`. Pasa a `**`, que apaga todas las ramas menos `main`. Sin eso, cada PR mostraba un despliegue de preview fallido, porque las variables existen solo en Production.
+
 ## [1.3.0] - 2026-12-05
 
 Despliegue: la app queda lista para publicarse en Vercel con Postgres en Neon, y los avisos de renovación se disparan solos una vez por día.
@@ -205,7 +217,8 @@ Primera release: el núcleo del dominio como funciones puras, sin framework ni b
 - Proyecto base: Next.js con TypeScript estricto, ESLint, Prettier, Vitest con umbrales de cobertura y CI en GitHub Actions.
 - ADRs iniciales en `docs/adr/`.
 
-[Unreleased]: https://github.com/IgnacioBergara/SubTrack/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/IgnacioBergara/SubTrack/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.3.1
 [1.3.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.3.0
 [1.2.1]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.2.1
 [1.2.0]: https://github.com/IgnacioBergara/SubTrack/releases/tag/v1.2.0
